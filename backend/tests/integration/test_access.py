@@ -59,7 +59,7 @@ def test_answers_from_someone_elses_search_cannot_be_saved(
 ):
     alice, bob = sign_up("alice@example.com"), sign_up("bob@example.com")
     item = add_item("Obscure Film", "gpt:obscure-film")
-    add_search(_user_id(client, alice), "obscure", item)
+    search_id = add_search(_user_id(client, alice), "obscure", item)
 
     def save(auth) -> int:
         made = client.post("/api/v1/collections", json={"name": "List"}, headers=auth).json()
@@ -68,6 +68,8 @@ def test_answers_from_someone_elses_search_cannot_be_saved(
 
     assert save(bob) == 404
     assert save(alice) == 204
+    client.post(f"/api/v1/searches/{search_id}/share", headers=alice)
+    assert save(sign_up("carol@example.com")) == 204
 
 
 def test_usage_counts_only_catalog_answers_as_grounded(client, sign_up, add_item, add_search):

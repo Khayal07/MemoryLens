@@ -4,7 +4,7 @@ saved (FK to items) — free-form answers have no item to reference."""
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ConflictError, NotFoundError
@@ -86,13 +86,17 @@ def remove_item(db: Session, user_id: int, collection_id: int, item_id: int) -> 
 
 def _can_save(db: Session, user_id: int, item: Item) -> bool:
     """Catalog items are public. An answer the model named outside the catalog comes from
-    somebody's search, so only users who got it themselves may save (and so read) it."""
+    somebody's search, so it can be saved (and so read) by users who got it themselves, or
+    if that search was shared."""
     if not item.external_id.startswith("gpt:"):
         return True
     found = (
         select(SearchResult.id)
         .join(Search, Search.id == SearchResult.search_id)
-        .where(SearchResult.item_id == item.id, Search.user_id == user_id)
+        .where(
+            SearchResult.item_id == item.id,
+            or_(Search.user_id == user_id, Search.share_token.is_not(None)),
+        )
         .limit(1)
     )
     return db.execute(found).first() is not None

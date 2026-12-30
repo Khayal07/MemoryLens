@@ -22,6 +22,12 @@ export default function Pages({ name, label, pages, shape }: Props) {
   const current = pages.findIndex(({ path, covers }) => path === pathname || covers?.(pathname));
   const [chosen, setChosen] = useState(current);
   useLayoutEffect(() => setChosen(current), [current, key]);
+  // Going back before a page has loaded changes neither of the two.
+  useLayoutEffect(() => {
+    const goBack = () => setChosen(current);
+    addEventListener("popstate", goBack);
+    return () => removeEventListener("popstate", goBack);
+  }, [current]);
 
   return (
     <Glass

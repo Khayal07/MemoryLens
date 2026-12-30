@@ -200,7 +200,10 @@ export function createLens(track: HTMLElement, { chosen, onLand, zoom = 1.15, ba
     const W = track.offsetWidth;
     const H = track.offsetHeight;
     if (!W) {
-      size = null; // this bar is not shown at this screen size
+      // Not shown at this screen size. It may have been hidden while the lens was held.
+      size = press = null;
+      running = false;
+      cancelAnimationFrame(request);
       return;
     }
     const from = row.getBoundingClientRect().left;
@@ -214,7 +217,7 @@ export function createLens(track: HTMLElement, { chosen, onLand, zoom = 1.15, ba
     track.classList.toggle("scrolls", scrollMax > 0);
     Object.assign(lens.style, { width: `${w}px`, height: `${h}px` });
     Object.assign(top.style, { width: `${size.w2}px`, height: `${size.h2}px` });
-    if (copyRow) copyRow.style.height = `${H}px`;
+    if (copyRow) Object.assign(copyRow.style, { width: `${size.row}px`, height: `${H}px` });
     if (REFRACTS) {
       const old = maps;
       maps = [
@@ -427,9 +430,9 @@ export function createLens(track: HTMLElement, { chosen, onLand, zoom = 1.15, ba
   }
 
   function onDown(e: PointerEvent) {
+    swallow = false;
     const modified = e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
     if (press || !size || !e.isPrimary || e.button || modified) return;
-    swallow = false;
     const left = track.getBoundingClientRect().left;
     const x = e.clientX - left;
     const item = itemAt(x);
@@ -454,6 +457,7 @@ export function createLens(track: HTMLElement, { chosen, onLand, zoom = 1.15, ba
 
   function onMove(e: PointerEvent) {
     if (!press || e.pointerId !== press.id) return;
+    if (!e.buttons) return onUp(e); // the button was released outside the window
     press.x = e.clientX - press.left;
     press.trail.push({ x: press.x, t: e.timeStamp });
     if (!press.moved && Math.hypot(press.x - press.startX, e.clientY - press.startY) > 5) {
@@ -485,24 +489,24 @@ export function createLens(track: HTMLElement, { chosen, onLand, zoom = 1.15, ba
       scroll.to = clamp(scroll.x - speed * 0.22, 0, scrollMax);
       return;
     }
-    if (index < 0 && cancelled) return rest();
-    if (index >= 0) scroll.to = reveal(index);
-    if (cancelled) return;
-    if (!moved) {
-      const control = controls[itemAt(x)];
-      control.click(); // also on the current item: its link may lead back to the start of the page
-      if (type === "mouse") control.focus({ preventScroll: true });
-      return;
+    if (cancelled && index < 0) return rest();
+    let target = cancelled ? index : itemAt(x);
+    if (moved && !cancelled) {
+      pos.v = clamp(speed, -4000, 4000);
+      target = nearest(pos.x + pos.v * 0.11); // a flick carries on
     }
-    pos.v = clamp(speed, -4000, 4000);
-    const target = nearest(pos.x + pos.v * 0.11); // a flick carries on
-    if (target !== index) controls[target].click();
+    if (target === index) scroll.to = reveal(index);
+    // A tap counts on the current item too: its link may lead back to the start of the page.
+    if (cancelled || (moved && target === index)) return;
+    controls[target].click();
+    if (type === "mouse") controls[target].focus({ preventScroll: true });
   }
 
-  /** The browser's own click, after a press that was already handled. */
+  /** The browser's own click, after a press that was already handled. Clicks from the
+   *  keyboard have no detail. */
   let swallow = false;
   function onClick(e: MouseEvent) {
-    if (!swallow || !e.isTrusted) return;
+    if (!swallow || !e.isTrusted || !e.detail) return;
     e.preventDefault();
     e.stopPropagation();
   }

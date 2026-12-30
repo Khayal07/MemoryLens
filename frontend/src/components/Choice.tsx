@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Glass from "./Glass";
 
 interface Option<T extends string> {
@@ -32,7 +33,8 @@ export default function Choice<T extends string>({ group, label, options, value,
       aria-label={label}
       faces={options.map((option) => option.face)}
       chosen={chosen}
-      onLand={(i) => onLand?.(options[i].value)}
+      // At once, or a click in the same moment would be overwritten by the older choice.
+      onLand={(i) => flushSync(() => onLand?.(options[i].value))}
     >
       {options.map((option, i) => (
         <label key={option.value} className="item">

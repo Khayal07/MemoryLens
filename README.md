@@ -6,6 +6,8 @@ You remember a scene but not the title: *"twelve people arguing in one room over
 Misremember finds the movie, TV show, song, book, game or actor, and shows which sentences of
 its catalog match which part of your memory. In English and Azerbaijani.
 
+![An answer: the poster of Finding Nemo, and next to it what the user wrote above the catalog sentences that match it, with the shared words marked](docs/images/answer.webp)
+
 ## The problem
 
 A keyword search needs words from the title or the description, and those are exactly what you
@@ -17,6 +19,15 @@ to judge what was found. The reason under a result is a quote from the catalog n
 words. A sentence written by the model is added only if the two share no words, if the memory
 was translated, or if the search missed the title and the model named it. If the title isn't in
 the catalog at all, the page says so.
+
+![Three phone screens: the start page, a result with the lens of the tab bar being dragged, and the light theme](docs/images/phone.webp)
+
+<details>
+<summary>The start page in Azerbaijani</summary>
+
+![The start page in Azerbaijani, light theme, with an example that was translated for the search](docs/images/landing-az.webp)
+
+</details>
 
 ## How it works
 

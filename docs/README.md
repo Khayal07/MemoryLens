@@ -38,4 +38,3 @@ Everything about the project, top to bottom. Start here.
 
 - [../README.md](../README.md) — run instructions, evaluation summary, production deploy.
 - [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md) — the accuracy benchmark and ablations.
-- [superpowers/specs/](superpowers/specs/) — design specs kept from the build.

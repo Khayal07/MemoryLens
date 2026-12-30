@@ -85,6 +85,7 @@ export const en = {
   "suggest.go": "Search in {category}",
 
   "result.said": "You wrote",
+  "result.memory": "Memory",
   "result.english": "In English",
   "result.catalog": "Catalog",
   "result.unmatched": "Nothing in the catalog text matches this part.",

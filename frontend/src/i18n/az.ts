@@ -86,6 +86,7 @@ export const az: Record<Key, string> = {
   "suggest.go": "Orada axtar: {category}",
 
   "result.said": "Sən yazdın",
+  "result.memory": "Xatirə",
   "result.english": "İngiliscə",
   "result.catalog": "Kataloq",
   "result.unmatched": "Kataloq mətnində bu hissəyə uyğun heç nə yoxdur.",

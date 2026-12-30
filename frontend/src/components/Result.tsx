@@ -84,6 +84,9 @@ function Match({ answer, result, own, heading }: MatchProps) {
     !pairs.some((pair) => pair.matched && pair.shared.length > 0);
   const about = describe(result.metadata);
   const outside = result.metadata.source === "gpt-knowledge";
+  const said = t(
+    answer.translation !== null ? "result.english" : own ? "result.said" : "result.memory",
+  );
 
   return (
     <article className={`best ${image.shape}`} style={image.style}>
@@ -96,7 +99,7 @@ function Match({ answer, result, own, heading }: MatchProps) {
         {needsWords && result.reason && <p className="reason">{result.reason}</p>}
         {pairs.map((pair, i) => (
           <dl key={i} className={`pair ${pair.matched ? "" : "unmatched"}`}>
-            <dt>{t(answer.translation === null ? "result.said" : "result.english")}</dt>
+            <dt>{said}</dt>
             <dd><Marked text={pair.said} words={pair.shared.map((word) => word.said)} /></dd>
             <dt>{t("result.catalog")}</dt>
             <dd>

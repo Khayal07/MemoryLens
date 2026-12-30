@@ -1,13 +1,12 @@
 import type {
-  AnalyticsOverview,
-  Category,
-  ChallengeState,
+  CatalogItem,
   Collection,
-  ConstellationResponse,
+  DailyState,
+  MapResponse,
   SearchResponse,
   SearchSummary,
-  SimilarItem,
   Tokens,
+  UsageResponse,
   User,
 } from "./types";
 
@@ -15,8 +14,11 @@ const BASE = "/api/v1";
 const TOKEN_KEY = "memorylens.tokens";
 
 export function getTokens(): Tokens | null {
-  const raw = localStorage.getItem(TOKEN_KEY);
-  return raw ? (JSON.parse(raw) as Tokens) : null;
+  try {
+    return JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "null") as Tokens | null;
+  } catch {
+    return null;
+  }
 }
 
 export function setTokens(tokens: Tokens): void {
@@ -99,7 +101,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   ) {
     const refreshed = await refreshTokens();
     if (refreshed) resp = await doFetch(refreshed.access_token);
-    else if (getTokens()) throw new ApiError(503, "unavailable", "Can't reach the server.");
+    else if (getTokens()) throw new ApiError(503, "unavailable", "The server is busy.");
   }
 
   if (resp.status === 204) return undefined as T;
@@ -113,9 +115,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  categories: () => request<Category[]>("/categories"),
-
-  search: (category: string, query: string, language?: string) =>
+  search: (category: string, query: string, language: string) =>
     request<SearchResponse>("/search", {
       method: "POST",
       body: JSON.stringify({ category, query, language }),
@@ -137,7 +137,9 @@ export const api = {
 
   history: () => request<SearchSummary[]>("/searches"),
 
-  similar: (itemId: number) => request<SimilarItem[]>(`/items/${itemId}/similar`),
+  pastSearch: (id: string) => request<SearchResponse>(`/searches/${encodeURIComponent(id)}`),
+
+  similar: (itemId: number) => request<CatalogItem[]>(`/items/${itemId}/similar`),
 
   collections: () => request<Collection[]>("/collections"),
 
@@ -171,16 +173,16 @@ export const api = {
   createShare: (searchId: number) =>
     request<{ token: string }>(`/searches/${searchId}/share`, { method: "POST" }),
 
-  getShared: (token: string) => request<SearchResponse>(`/share/${token}`),
+  getShared: (token: string) => request<SearchResponse>(`/share/${encodeURIComponent(token)}`),
 
-  analytics: () => request<AnalyticsOverview>("/analytics"),
+  usage: () => request<UsageResponse>("/analytics"),
 
-  constellation: () => request<ConstellationResponse>("/constellation"),
+  map: () => request<MapResponse>("/constellation"),
 
-  challengeToday: () => request<ChallengeState>("/challenge/today"),
+  daily: () => request<DailyState>("/challenge/today"),
 
-  challengeGuess: (guess: string) =>
-    request<ChallengeState>("/challenge/guess", {
+  guess: (guess: string) =>
+    request<DailyState>("/challenge/guess", {
       method: "POST",
       body: JSON.stringify({ guess }),
     }),

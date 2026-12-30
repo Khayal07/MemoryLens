@@ -1,0 +1,346 @@
+/* ---------- shared by the plain pages ---------- */
+main > h1 {
+  margin: 28px 0 24px;
+}
+main > h1 + .soft {
+  margin-top: -16px;
+}
+main > .inline {
+  margin-bottom: 24px;
+}
+.notice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 480px;
+  margin-top: 56px;
+}
+.notice :is(h1, h2) {
+  font-size: 20px;
+  line-height: 28px;
+  color: var(--text);
+}
+.notice p {
+  color: var(--soft);
+}
+.notice .link,
+.examples .link {
+  display: inline-block;
+  padding-block: 10px;
+}
+.memory {
+  font-size: 17px;
+  line-height: 28px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- search ---------- */
+main > .tagline {
+  margin: 40px 0 28px;
+}
+.cats ~ .soft {
+  margin-top: 16px;
+}
+.memory.example {
+  margin-top: 48px;
+}
+.memory.example + .best {
+  margin-top: 28px;
+}
+.examples {
+  margin-top: 56px;
+}
+.examples ul {
+  margin-top: 8px;
+}
+.aside {
+  max-width: 640px;
+  margin-top: 48px;
+}
+.aside h2 + p {
+  margin-top: 4px;
+}
+.aside .inline,
+.aside .quiet:not(.inline *) {
+  margin-top: 16px;
+}
+.shared {
+  max-width: 720px;
+  margin-top: 28px;
+}
+.shared .memory {
+  margin-top: 16px;
+}
+
+/* ---------- login and register ---------- */
+.account {
+  display: grid;
+  gap: 8px;
+  max-width: 400px;
+  margin-top: 40px;
+}
+.account form {
+  display: grid;
+  margin: 20px 0 12px;
+}
+.account label {
+  margin-bottom: 6px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.account input + label {
+  margin-top: 20px;
+}
+.account .small,
+.account .error {
+  margin-top: 8px;
+}
+.account .go {
+  margin-top: 24px;
+}
+
+/* ---------- history ---------- */
+.day {
+  margin-top: 40px;
+}
+.day ul {
+  margin-top: 8px;
+}
+.day li + li {
+  border-top: 1px solid var(--line);
+}
+.day a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 720px);
+  gap: 24px;
+  align-items: center;
+  min-height: 116px;
+  padding: 16px 0;
+}
+.day .poster {
+  width: 56px;
+  height: 84px;
+}
+.day .memory,
+.day .soft {
+  display: block;
+}
+.day .soft {
+  font-size: 15px;
+}
+.day a:hover .memory {
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 5px;
+}
+
+/* ---------- collections ---------- */
+.collection {
+  margin-top: 56px;
+}
+.collection h2 {
+  font-size: 20px;
+  line-height: 28px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.collection .inline {
+  margin: 8px 0;
+}
+.collection .posters {
+  align-items: flex-start;
+}
+.collection .poster {
+  width: 112px;
+}
+.collection a {
+  display: block;
+}
+.remove {
+  position: absolute;
+  top: 0;
+  left: 68px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.remove .icon {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+/* ---------- map ---------- */
+.map {
+  max-height: 72vh;
+  margin-top: 32px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.map > div {
+  position: relative;
+  margin: 0 auto;
+}
+.map svg {
+  position: absolute;
+  inset: 0;
+}
+.map line {
+  stroke: var(--field);
+}
+.map li {
+  position: absolute;
+}
+.map a {
+  display: block;
+}
+.map .poster {
+  width: 72px;
+  height: 108px;
+  margin: 0 auto;
+}
+.map .caption {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  height: 36px;
+  text-align: center;
+  background: var(--bg);
+}
+
+/* ---------- daily ---------- */
+.daily {
+  display: grid;
+  gap: 24px;
+  max-width: 640px;
+}
+.daily > .soft {
+  margin-top: -16px;
+}
+.clues {
+  counter-reset: clue;
+}
+.clues li {
+  counter-increment: clue;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  font-size: 17px;
+  line-height: 28px;
+}
+.clues li::before {
+  content: counter(clue);
+  color: var(--soft);
+}
+.clues .hidden {
+  color: var(--soft);
+}
+.outcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.outcome > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.outcome h2 {
+  font-size: 24px;
+  line-height: 32px;
+  color: var(--text);
+}
+.outcome .quiet {
+  margin-top: 8px;
+}
+.outcome > .blank {
+  display: none;
+}
+
+/* ---------- usage ---------- */
+.usage {
+  display: grid;
+  gap: 56px;
+  max-width: 640px;
+}
+.usage dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.usage dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.usage dt,
+.usage th {
+  color: var(--soft);
+}
+.usage caption {
+  padding-bottom: 8px;
+  color: var(--text);
+}
+.usage td,
+.usage th {
+  padding-block: 8px;
+}
+.usage .share {
+  width: 60%;
+  vertical-align: middle;
+}
+.usage .share span {
+  display: block;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+/* ---------- more ---------- */
+.menu li {
+  border-top: 1px solid var(--line);
+}
+.menu li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.menu a {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+}
+
+@media (max-width: 760px) {
+  main > h1 {
+    margin: 16px 0 20px;
+  }
+  main > .tagline {
+    margin: 20px 0;
+  }
+  .memory {
+    font-size: 16px;
+    line-height: 26px;
+  }
+  .memory.example {
+    margin-top: 32px;
+  }
+  .day a {
+    gap: 16px;
+  }
+  .collection .poster {
+    width: 92px;
+  }
+  .remove {
+    left: 48px;
+  }
+  .outcome {
+    gap: 20px;
+  }
+}

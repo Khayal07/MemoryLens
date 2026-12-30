@@ -1,0 +1,418 @@
+/* ---------- colors ---------- */
+:root {
+  color-scheme: dark;
+  --bg: #1f2022;
+  --box: #27282a;
+  --line: #36373a;
+  --field: #6f7175; /* edges of inputs, 3:1 against the page */
+  --text: #e6e6e4;
+  --soft: #a6a7a9;
+  --accent: #c8a766; /* only the main button and matching words */
+  --accent-hover: #d1b277;
+  --on-accent: #1f2022;
+  --tint: transparent; /* behind matching words */
+  --image-line: rgba(255, 255, 255, 0.07);
+  --error: #e79a8b;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e6e4e1;
+  --box: #f0eeec;
+  --line: #d3d0cc;
+  --field: #85807a;
+  --text: #262422;
+  --soft: #5a5652;
+  --accent: #2f6468;
+  --accent-hover: #28575a;
+  --on-accent: #f3f1ee;
+  --tint: #cdd8d7;
+  --image-line: rgba(38, 36, 34, 0.1);
+  --error: #97372a;
+}
+
+/* ---------- elements ---------- */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.6 "Onest Variable", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#root {
+  display: contents;
+}
+h1 {
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+h2,
+caption {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--soft);
+  text-align: left;
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+img,
+svg {
+  display: block;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+/* Focused by the page itself, to tell screen readers where the news is. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* ---------- small shared pieces ---------- */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 14px;
+}
+.error {
+  color: var(--error);
+}
+.error:empty {
+  display: none;
+}
+.link {
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.go,
+.quiet {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 6px;
+  font-weight: 500;
+  text-align: center;
+}
+.go {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.go:hover {
+  background: var(--accent-hover);
+}
+.go[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.quiet {
+  border: 1px solid var(--field);
+}
+.quiet:hover:enabled {
+  border-color: var(--text);
+}
+input:not([type="radio"], [type="checkbox"]) {
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  background: var(--box);
+  border: 1px solid var(--field);
+  border-radius: 6px;
+}
+input:not([type="radio"], [type="checkbox"]):focus {
+  border-color: var(--text);
+  outline: 1px solid var(--text);
+  outline-offset: 0;
+  border-radius: 6px;
+}
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text);
+}
+/* A field with its button on one line. */
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 480px;
+}
+.inline input {
+  flex: 1 1 180px;
+}
+.inline p {
+  flex-basis: 100%;
+}
+
+/* ---------- page frame ---------- */
+.page {
+  width: 100%;
+  max-width: 1144px;
+  margin: 0 auto;
+  padding-inline: 32px;
+}
+main {
+  flex: 1;
+  padding-bottom: 96px;
+}
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 20;
+  padding: 12px 20px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+}
+.skip:focus {
+  top: 12px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 84px;
+}
+.name {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: auto;
+  font-weight: 600;
+}
+.enter {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+.enter:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+footer {
+  padding-block: 28px 48px;
+  font-size: 14px;
+  color: var(--soft);
+}
+footer p + p {
+  margin-top: 8px;
+}
+
+/* A row of items of which one is current: pages, categories, theme, language. */
+.bar {
+  display: flex;
+  height: 52px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--box);
+}
+.item {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--soft);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.item:hover,
+.item[aria-current],
+.item:has(:checked) {
+  color: var(--text);
+}
+.item[aria-current],
+.item:has(:checked) {
+  background: var(--line);
+}
+.item input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.item input:focus-visible,
+.item:focus-visible {
+  outline-offset: -3px;
+  border-radius: 999px;
+}
+.switches {
+  display: flex;
+  gap: 8px;
+}
+.switches .item {
+  padding: 0 8px;
+}
+.switches .icon {
+  width: 20px;
+  height: 20px;
+}
+.cats {
+  width: max-content;
+  max-width: 100%;
+  margin-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs {
+  display: none;
+}
+
+@media (max-width: 1143px) {
+  /* The pages move to a row of their own. */
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 12px;
+  }
+  .nav {
+    order: 1;
+    margin-right: 1px; /* too wide to share its row with anything */
+  }
+  header::after {
+    content: "";
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+  header {
+    padding-top: max(10px, env(safe-area-inset-top));
+    gap: 8px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  /* Pages are in the tab bar, and visitors find the links below the search box. */
+  .nav,
+  .enter {
+    display: none;
+  }
+  .switches {
+    gap: 6px;
+  }
+  .switches .item {
+    padding: 0;
+  }
+  main {
+    padding-bottom: 56px;
+  }
+  footer {
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+  #root:has(.tabs) footer {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .tabs {
+    position: fixed;
+    z-index: 10;
+    left: 16px;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    max-width: 420px;
+    height: 64px;
+    margin: 0 auto;
+  }
+  .tabs .item {
+    padding: 0;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 500;
+  }
+  .tabs .face {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+  }
+  .typing .tabs {
+    display: none;
+  }
+}

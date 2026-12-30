@@ -84,7 +84,7 @@ versions are the same, so nothing should change, and nothing does:
 | 2,723 stored catalog vectors | largest difference of any number 4.5e-07 |
 | 204 queries, 12 of them Azerbaijani | the same 30 nearest entries in the same order, for all |
 | 6,120 reranker scores | largest difference 8.6e-06, the same order for all queries |
-| Search on all three sets | the same first five for all 204 queries, so the tables above still hold |
+| Search on all three sets | the same first five for all 204 queries, so the tables of the search alone still hold |
 
 Quantized models are a quarter of the size, but not the same. The vectors no longer fit the
 stored ones (cosine down to .945, other nearest entries for 200 of 204 queries), and the
@@ -98,7 +98,7 @@ without the language model, 12 queries from all categories except songs:
 | Memory after a search | 506 MB | 396 MB |
 | Most memory, one search at a time | 791 MB | 396 MB |
 | Most memory, four at once | 1,013 MB | 422 MB |
-| With a limit of 500 MB | stopped at the first search | runs |
+| With a limit of 500 MB | stopped at the first search | runs, also with 8 first searches at once |
 | Start until the first answer | 19.9 s | 5.5 s |
 | Later searches, median | 10.4 s | 2.3 s |
 | Image, uncompressed, with models | 1,876 MB | 646 MB |
@@ -108,8 +108,8 @@ to use one thread, it needed 14.8 s for the first answer and 3.9 s for later one
 gain comes from that.
 
 On a restored copy of the database `heldout` gives .650 instead of .633, with PyTorch as well. For
-movies and series Postgres uses its approximate vector index, and a restored database builds that
-index in another order. One query more or less after moving the database is normal.
+large categories Postgres may choose its approximate vector index, and a restored database builds
+that index in another order. One query more or less after moving the database is normal.
 
 ## What helped
 

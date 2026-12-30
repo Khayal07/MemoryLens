@@ -27,10 +27,7 @@ ai = [
 ]
 dev = [
     "ruff>=0.7",
-    "black>=24.10",
     "pytest>=8.3",
-    "pytest-asyncio>=0.24",
-    "mypy>=1.13",
 ]
 
 [tool.ruff]
@@ -42,12 +39,7 @@ select = ["E", "F", "I", "UP", "B", "C4"]
 # B008: FastAPI dependency injection legitimately calls Depends() in defaults.
 ignore = ["B008"]
 
-[tool.black]
-line-length = 100
-target-version = ["py312"]
-
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [build-system]

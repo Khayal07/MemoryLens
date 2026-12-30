@@ -4,8 +4,9 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
 .coverage
 htmlcov/
 tests/
+build/
+*.egg-info/
 .env

@@ -41,6 +41,20 @@ def refresh_category(category_key: str) -> int:
         return _store(category_key, list(adapter.refresh(list(external_ids))))
 
 
+def embed_again() -> int:
+    """Make all vectors and keyword indexes again from the stored texts, for example with
+    another embedding model."""
+    embedder = get_embedder()
+    with SessionLocal() as db:
+        items = db.execute(select(Item).join(ItemEmbedding, ItemEmbedding.item_id == Item.id))
+        items = items.scalars().all()
+        texts = [catalog_text(i.title, i.description, i.item_metadata) for i in items]
+        for item, text, vector in zip(items, texts, embedder.embed_texts(texts), strict=True):
+            _upsert_embedding(db, item.id, vector, text)
+        db.commit()
+    return len(items)
+
+
 def _store(category_key: str, items: list[NormalizedItem]) -> int:
     if not items:
         log.warning("ingest.no_items", category=category_key)

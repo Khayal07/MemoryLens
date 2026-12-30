@@ -81,8 +81,8 @@ Books and song covers need no key.
 
 Which models these are, their exact versions and checksums are in
 `backend/scripts/fetch_models.py`. It runs while the image is built, so the app itself downloads
-nothing. After a change of the embedding model the whole catalog has to be loaded again, and
-another vector size also needs a migration and `EMBEDDING_DIM` in `backend/app/infra/models.py`.
+nothing. After a change of the embedding model run `python -m scripts.ingest --embed-again`.
+Another vector size also needs a migration and `EMBEDDING_DIM` in `backend/app/infra/models.py`.
 
 ## App
 

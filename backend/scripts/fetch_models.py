@@ -5,8 +5,8 @@
 Runs while the image is built, so that nothing is downloaded when the app runs. Needs only
 the standard library. The ONNX files are the ones the authors of the models published.
 
-Another embedding model, or another version of it, means embedding the whole catalog again
-(`python -m scripts.ingest --all --refresh`)."""
+After switching to another embedding model, or another version of it, the stored vectors have
+to be made again: `python -m scripts.ingest --embed-again`."""
 
 import hashlib
 import sys

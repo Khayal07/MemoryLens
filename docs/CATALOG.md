@@ -21,6 +21,7 @@ description of what a song is about, and that is what people remember.
 docker compose exec api python -m scripts.ingest --all                        # everything
 docker compose exec api python -m scripts.ingest --category movies --limit 200
 docker compose exec api python -m scripts.ingest --category books --refresh   # same items, current text
+docker compose exec api python -m scripts.ingest --embed-again                # same texts, new vectors
 docker compose exec api python -m scripts.backfill_song_covers
 docker compose exec api python -m scripts.backfill_posters                    # needs OMDB_API_KEY
 ```

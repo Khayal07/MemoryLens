@@ -85,5 +85,6 @@ The core product, built in eight phases.
 - **Security**: limits survive forged headers and a Redis failure, keys stay out of logs,
   usage figures are per user, prompt injection tests. See [SECURITY.md](SECURITY.md).
 - **Interface**: rebuilt from scratch around the matching sentences, with a dark and a light
-  theme. The fragment board, the star map with zoom and the confidence rings are gone.
+  theme. The menus and switches are glass, with a lens that can be dragged. The fragment board,
+  the star map with zoom and the confidence rings are gone.
 - **Tests**: integration tests against a real Postgres, and the first frontend tests.

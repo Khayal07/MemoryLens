@@ -1,9 +1,8 @@
 """LLM chat client. Provider-agnostic and OpenAI-compatible (/chat/completions).
 
 Tries providers in order (OpenAI primary, OpenRouter fallback), so if OpenAI
-credit runs out or errors, search keeps working on the free model. Model ids come
-from env — swapping models needs no code change. Only this final reasoning step
-calls the network; embeddings and reranking are local."""
+credit runs out or errors, search keeps working on the free model. Embeddings and
+reranking are local and don't come through here."""
 
 from dataclasses import dataclass
 
@@ -108,8 +107,15 @@ class LLMClient:
                 {"role": "user", "content": user},
             ],
             "temperature": temperature,
-            "max_tokens": MAX_OUTPUT_TOKENS,
         }
+        if provider.name == "openai":
+            payload["max_completion_tokens"] = MAX_OUTPUT_TOKENS
+            if not effective_model.startswith("gpt-4"):
+                # Newer models think first unless told not to, which costs seconds and
+                # tokens, and they refuse a temperature while thinking.
+                payload["reasoning_effort"] = "none"
+        else:
+            payload["max_tokens"] = MAX_OUTPUT_TOKENS
         if json_object:
             payload["response_format"] = {"type": "json_object"}
         headers = {

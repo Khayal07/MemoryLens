@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     # OpenAI (primary LLM reasoning)
     openai_api_key: str = ""
-    openai_model: str = "gpt-4.1-nano"
+    openai_model: str = "gpt-6-luna"
     openai_base_url: str = "https://api.openai.com/v1"
 
     # OpenRouter (fallback LLM reasoning)
@@ -72,28 +72,19 @@ class Settings(BaseSettings):
     # non-English memory is translated to English for retrieval while the LLM keeps
     # the original text and answers in the user's language.
     translate_enabled: bool = True
-    # Free-form fallback: when the best grounded match scores below this (0..100),
-    # let the LLM name the real item from its own knowledge.
+    # The title the model names from its own knowledge is used if no catalog match reaches
+    # floor + margin (0..100).
     freeform_enabled: bool = True
     freeform_confidence_floor: float = 65.0
-    # Grey zone above the floor: a grounded match here isn't strong, so we still ask the
-    # LLM for its world-knowledge answer and override the catalog pick only when it names
-    # a *different* title (the grounded match was likely wrong). Same title → keep the
-    # grounded row so its poster/source survive.
     freeform_grey_margin: float = 8.0
-    # Akinator mode: when the best grounded match is below this (0..100), attach ONE
-    # LLM-written clarifying question to the response; the frontend folds the user's
-    # answer back into a refined re-search.
+    # Below this confidence (0..100) the response carries one question to the user.
     clarify_enabled: bool = True
     clarify_floor: float = 65.0
-    # Songs-only lyric-aware expansion: the songs catalog has no lyrics, so a lyric
-    # memory can't match. One extra LLM call names the likely song (title+artist) and
-    # feeds both retrieval legs. Kill-switch: SONG_GUESS_ENABLED=false.
+    # The catalog has no lyrics, so the model names the likely song first and the search
+    # looks for that too. One more call per song search.
     song_guess_enabled: bool = True
-    # Songs identification (song-guess + free-form hero) uses a stronger model than the
-    # default, since a small model maps lyrics to the wrong song; the rest of the
-    # pipeline stays on the fast/cheap default. Blank ⇒ use the default model.
-    song_identify_model: str = "gpt-4o-mini"
+    # Another model for recognising songs. Blank: the same as everywhere else.
+    song_identify_model: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

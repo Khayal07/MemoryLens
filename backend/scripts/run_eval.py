@@ -38,7 +38,7 @@ SETTINGS_ECHO = (
     "freeform_grey_margin", "song_guess_enabled",
 )  # fmt: skip
 # USD per million tokens (input, output), OpenAI list prices.
-PRICES = {"gpt-4.1-nano": (0.10, 0.40), "gpt-4o-mini": (0.15, 0.60)}
+PRICES = {"gpt-6-luna": (0.10, 0.50), "gpt-4o-mini": (0.15, 0.60)}
 
 
 def find_rank(expected: list[str], titles: list[str]) -> int | None:

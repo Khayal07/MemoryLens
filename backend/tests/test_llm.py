@@ -72,11 +72,24 @@ def test_another_model_is_only_asked_for_at_openai(respond):
     assert [s["model"] for s in sent] == ["strong", "free"]
 
 
-def test_every_call_has_a_ceiling(respond):
-    sent = respond(_answer("{}"))
-    LLMClient([OPENAI]).complete_json("s", "u")
-    assert sent[0]["max_tokens"] == 2000
-    assert sent[0]["response_format"] == {"type": "json_object"}
+def test_every_call_has_a_ceiling_in_the_providers_terms(respond):
+    sent = respond(httpx.ConnectError("down"), _answer("{}"))
+    LLMClient([OPENAI, BACKUP]).complete_json("s", "u")
+    openai, backup = sent
+    assert (openai["max_completion_tokens"], openai.get("max_tokens")) == (2000, None)
+    assert (backup["max_tokens"], backup.get("max_completion_tokens")) == (2000, None)
+    assert openai["response_format"] == backup["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize(
+    ("model", "effort"), [("gpt-6-luna", "none"), ("gpt-4o-mini", None), ("gpt-4.1-mini", None)]
+)
+def test_models_that_can_think_first_are_told_not_to(respond, model, effort):
+    sent = respond(_answer("{}"), _answer("{}"))
+    LLMClient([OPENAI]).complete_json("s", "u", model=model)
+    assert sent[0].get("reasoning_effort") == effort
+    LLMClient([BACKUP]).complete_json("s", "u", model=model)
+    assert "reasoning_effort" not in sent[1]
 
 
 @pytest.mark.parametrize(

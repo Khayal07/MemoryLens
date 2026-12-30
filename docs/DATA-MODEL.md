@@ -5,9 +5,8 @@ Migrations in `backend/migrations/versions/` (Alembic, run on API startup).
 
 ## Design principle
 
-Per-category fields live in `items.metadata` (JSONB), so **adding a category needs no
-schema change** — only a new ingestion adapter and a `categories` row. The search
-pipeline and API are untouched (Open/Closed).
+Fields that only one category has live in `items.metadata` (JSONB), so a new category needs an
+adapter and a `categories` row, but no new tables or columns.
 
 ## Tables
 
@@ -25,7 +24,7 @@ pipeline and API are untouched (Open/Closed).
 | id | int PK | |
 | key | varchar(32) | unique — `movies`, `tv`, `songs`, `books`, `games`, `actors` |
 | display_name | varchar(64) | |
-| config_json | jsonb | icon, adapter |
+| config_json | jsonb | not used any more |
 
 ### `items` — the catalog
 | Column | Type | Notes |
@@ -61,7 +60,7 @@ auto-excluded from search.
 | category_id | FK → categories | |
 | raw_query | text | |
 | share_token | varchar(22) | unique, nullable — minted on demand |
-| response_json | jsonb | full response snapshot (so shares/history render faithfully, incl. the free-form hero) |
+| response_json | jsonb | the whole answer, which history and shared links show again |
 | created_at | timestamptz | |
 
 ### `search_results`
@@ -69,7 +68,7 @@ auto-excluded from search.
 |---|---|---|
 | id | int PK | |
 | search_id | FK → searches | cascade |
-| item_id | FK → items | grounded results only |
+| item_id | FK → items | |
 | confidence | float | |
 | rank | int | |
 | reason | text | |

@@ -1,7 +1,7 @@
 # Changelog
 
-The build history of Misremember, oldest to newest. Grouped by phase; commit hashes in
-parentheses. See `git log` for the full record.
+Oldest first. Numbers and names in older entries are from their time; the current ones are in
+the README. `git log` has the full record.
 
 ## Foundation (Phases 0–8)
 
@@ -74,3 +74,16 @@ The core product, built in eight phases.
   docs/metrics gating, security headers, production compose + non-root images. See
   [SECURITY.md](SECURITY.md).
 - **Documentation**: this `docs/` set.
+
+## December 2026: rework
+
+- **Name**: MemoryLens became Misremember. Repository, database and package names stayed.
+- **Search**: catalog texts of actors and books rewritten, exact title matching, results show
+  the matching catalog sentences, `gpt-6-luna` replaces the discontinued `gpt-4.1-nano`.
+- **Evaluation**: two new query sets, stricter scoring, everything measured again.
+  See [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md).
+- **Security**: limits can't be dodged with forged headers or a Redis failure, keys stay out of
+  logs, usage figures are per user, prompt injection tests. See [SECURITY.md](SECURITY.md).
+- **Interface**: rebuilt from scratch around the matching sentences, with a dark and a light
+  theme. The fragment board, the star map with zoom and the confidence rings are gone.
+- **Tests**: integration tests against a real Postgres, and the first frontend tests.

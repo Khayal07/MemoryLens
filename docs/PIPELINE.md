@@ -1,149 +1,79 @@
-# The Search Pipeline
+# The search pipeline
 
-The heart of Misremember. Orchestrated by `backend/app/ai/pipeline.py`
-(`SearchPipeline.run`). Every stage is swappable behind a port; the LLM only ever
-ranks and explains real candidates.
+`SearchPipeline.run` in `backend/app/ai/pipeline.py`. Files below are in `backend/app/ai/`.
 
-```
-validate → clean (+injection scrub) → [translate] → hybrid retrieve → rerank →
-LLM reason → confidence + breakdown → free-form fallback → clarifying question → response
-```
+## 1. Clean and translate (`cleaning.py`, `language.py`)
 
-Stages before the LLM are **local, deterministic, and free**. Only reasoning (and the
-optional HyDE/translate/free-form steps) call the network. On any LLM or parse failure,
-the pipeline degrades gracefully to deterministic rerank order.
+A memory has 3 to 1000 characters. Control characters go, spaces collapse, the words stay as
+they are.
 
----
+The embedding model and the reranker only know English, so an Azerbaijani memory is
+translated first. It is recognised by its letters, or by common Azerbaijani words when
+someone types without them ("bir film var idi"). The language model still gets the original
+text and answers in the language of the page. If the translation fails, the original text is
+searched.
 
-## 1. Validate & clean — `app/ai/cleaning.py`
+## 2. Find candidates (`retriever.py`, `fusion.py`)
 
-- **Validate:** length must be 3–1000 characters (`MIN_LEN`/`MAX_LEN`), else `QueryError`.
-- **Clean:** collapse whitespace, then **scrub prompt injection** — patterns like
-  *"ignore previous instructions"*, *"system prompt"*, *"you are now"* are removed so a
-  memory fragment can't hijack the reasoning step.
+Two searches in one category:
 
-## 2. Translate (multilingual) — `pipeline._to_retrieval_query`
+| Search | How | Finds |
+|---|---|---|
+| By meaning | cosine distance between `bge-small-en-v1.5` vectors (384 numbers) | "dad" for "father" |
+| By words | Postgres full text; one shared word is enough | names and rare words |
 
-The local embedding and rerank models are English-only. A non-English memory (detected
-by a non-ASCII regex, e.g. Azerbaijani `ə ğ ş ç ö ü ı`) is translated to English **for
-retrieval only** (`ai/prompts/translate.py`). The **original** text still drives the LLM
-reasoning, so answers come back in the user's language. Best-effort: an LLM failure
-falls back to the raw query. Controlled by `TRANSLATE_ENABLED`.
+Their rankings are merged with weighted reciprocal rank fusion: an item gets
+`weight / (60 + rank)` from each list, with weight 1.0 for meaning and 0.6 for words. It uses
+places instead of scores, because the two scores can't be compared.
 
-## 3. HyDE query expansion (optional) — `pipeline._expand_query`
+Songs get one step more. The catalog has no lyrics, so a quoted line would find nothing. The
+model first names the song it thinks of, and that title is added to both searches.
 
-HyDE = *Hypothetical Document Embeddings*. The LLM writes a short hypothetical catalog
-description of what the user is remembering; that text is embedded alongside the query
-to sharpen the semantic leg. Off by default (`HYDE_ENABLED=false`) because it adds a
-second LLM call — see the accuracy/latency trade-off in
-[RESULTS.md](../backend/eval/RESULTS.md).
+## 3. Read closely (`reranker.py`)
 
-## 4. Hybrid retrieval — `app/ai/retriever.py`
+The vectors were made without knowing the question. A cross-encoder
+(`ms-marco-MiniLM-L6-v2`) reads memory and catalog text together, which is slower and more
+exact. It orders the best 30 and passes on 12.
 
-Two independent searches over the catalog, **both hard-filtered by category**:
+## 4. Ask the model (`llm.py`, `llm_output.py`, `prompts/`)
 
-| Leg | How | Signal |
-|-----|-----|--------|
-| **Semantic (vector)** | pgvector cosine kNN over `item_embeddings.embedding` (bge-small-en, 384-dim) | "means the same thing" |
-| **Keyword (lexical)** | Postgres `tsvector` full-text over `item_embeddings.search_tsv` | "shares actual words" |
+Three calls run in parallel:
 
-A subtlety: the keyword leg **ORs** the query lexemes instead of ANDing them
-(`plainto_tsquery` with `&`→`|`), because a long fuzzy memory almost never contains all
-the exact catalog words — any matching clue should still surface a candidate
-(`ts_rank` still rewards more overlap).
+- **Rate**: how well does each of the 12 fit, and why. Ids that weren't in the list are dropped.
+- **Name**: which title is this, from your own knowledge.
+- **Ask**: one question that would separate the candidates.
 
-The two ranked lists are fused with **weighted Reciprocal Rank Fusion**
-(`app/ai/fusion.py`), vector weighted 1.0 and keyword 0.6 (`RRF_VECTOR_WEIGHT` /
-`RRF_KEYWORD_WEIGHT`). RRF is robust: it combines rankings without needing the two
-scores to be on the same scale.
+Replies must be JSON of a fixed shape and are checked with Pydantic. Bad JSON is asked for
+once more. Memory and catalog texts are passed as marked data, not as instructions, and the
+model has no tools, so a hidden instruction in a text has nothing to act on.
+`tests/test_prompt_injection.py` covers this.
 
-## 5. Rerank — `app/ai/reranker.py`
+OpenAI is asked first, OpenRouter if it fails. If neither answers, the local ranking is the
+result and `degraded` is true.
 
-The bi-encoder retrieval above scores query and document *independently*. A
-**cross-encoder** (`cross-encoder/ms-marco-MiniLM-L6-v2`, local) reads the
-`(query, candidate)` pair *together*, which is far more precise — but expensive, so it
-only runs on the fused top-N (`RERANK_TOP_N`, default 12). Output: the shortlist handed
-to the LLM, best-first.
+## 5. Order the results (`confidence.py`, `matching.py`, `outside.py`)
 
-## 6. LLM reasoning — `app/ai/llm.py` + `app/ai/prompts/reasoning.py`
+Confidence is a sum: 50 points for the model's rating, 35 for the reranker, 15 for the search.
+Without a rating the other two are scaled up. The page doesn't show the sum, because it is
+not a probability. It decides two things:
 
-The LLM receives the category, the valid category keys, the memory, and the reranked
-shortlist. It returns **strict JSON** (`app/ai/reasoning.py` parses it, with one repair
-retry on malformed output) naming which candidates match, a per-match rating, a
-one-line reason, and an optional category-mismatch suggestion.
+- Below 73, the title the model named is considered. If search found the same title, that
+  row moves up. If the catalog has it but search missed it, the row is fetched. Otherwise it
+  is added as a title from outside the catalog, marked as such, with at most 90.
+- Below 65, or with an outside title on top, the follow-up question is shown.
 
-Guardrails baked into the prompt:
-- **Never invent an `item_id`** — only choose from the given candidates.
-- **Explain, don't restate** — map each fragment to a concrete item fact the user did
-  *not* mention; name the closest rejected alternative.
-- **Answer in the memory's language** (a trailing reminder reinforces this).
+Votes move an item by at most 8 points in later searches.
 
-**Provider chain** (`LLMClient`): OpenAI `gpt-4.1-nano` primary → OpenRouter free model
-fallback on error (`LLM_FALLBACK_ENABLED`). On total failure the pipeline uses
-deterministic rerank order with no reasons.
+## 6. Show why (`evidence.py`, `sentences.py`)
 
-## 7. Confidence & breakdown — `app/ai/confidence.py`
+The memory is split into up to four parts. For each part and each result, the embedding model
+finds the closest sentence of the catalog text. Words both texts share, also in another form
+("tattoos", "tattooed"), are returned for marking.
 
-The confidence percentage is **computed, never claimed**. It blends three signals:
+Two unrelated texts already have a closeness of about 0.48, so the page treats less than 0.5
+as no match.
 
-- the LLM's match rating,
-- `sigmoid(rerank_score)`,
-- the retrieval score relative to the best in the set.
+## Cache
 
-`compute_breakdown` returns the per-signal contribution in percentage points (summing
-to the confidence) — `llm`, `rerank`, `retrieval` for grounded rows; `ai_knowledge` for
-free-form; `feedback` when crowd votes nudged it; `ai_agreement` when a free-form answer
-independently confirmed a grounded row. The UI renders this as concentric rings.
-
-## 8. Free-form fallback — `pipeline._maybe_add_freeform`
-
-The catalog can't contain everything (songs are a curated set of ~46). When the best
-grounded confidence is below the floor (`FREEFORM_CONFIDENCE_FLOOR`, 65), the LLM names
-the real title from world knowledge (`ai/identify.py`). That answer:
-
-- becomes the **Best Match**, capped at 90% and marked `metadata.source="gpt-knowledge"`;
-- is **materialized** as a lightweight catalog row (`gpt:<slug>`, no embedding so it
-  stays out of retrieval) giving it a real `item_id` — so it can be saved, voted, shared;
-- gets a real image from the right source per category (OMDb / TMDB / iTunes /
-  OpenLibrary / RAWG);
-- gets a rich 2–3 sentence catalog-style description.
-
-**Grey zone** (`FREEFORM_GREY_MARGIN`, 8): a grounded match just above the floor is
-still verified against the LLM's world-knowledge answer — the grounded pick is
-overridden only when the LLM names a *different* title (`ai/matching.same_title`). If
-they agree, the grounded row is promoted and its confidence lifted (`ai_agreement`), so
-the same title is never shown twice.
-
-## 9. Clarifying question (Akinator mode) — `pipeline._maybe_clarify`
-
-When the final answer is still uncertain — a weak grounded top, or a free-form guess the
-catalog doesn't corroborate — the LLM attaches **one** clarifying question
-(`ai/clarify.py`). The frontend folds the user's answer back into a refined re-search
-(up to two rounds). Suppressed when the match is confident or the catalog agrees with
-the AI. Language-slip guarded.
-
-## Cross-cutting guards
-
-- **Language-slip scrubbing** (`pipeline._is_language_slip`): the small model sometimes
-  drifts into Russian or Portuguese. A reply in a different script/language than the
-  memory is blanked (the UI shows a neutral template), while a genuine in-language
-  answer is kept.
-- **Caching** (`app/infra/cache.py`): identical `(category, query)` fragments skip the
-  whole pipeline within a Redis TTL. Feedback is re-applied on every request so votes
-  take effect even on cache hits.
-
-## Where to look
-
-| Concern | File |
-|---|---|
-| Orchestration | `app/ai/pipeline.py` |
-| Retrieval (vector + keyword) | `app/ai/retriever.py` |
-| Fusion (RRF) | `app/ai/fusion.py` |
-| Rerank | `app/ai/reranker.py` |
-| Embeddings | `app/ai/embedder.py` |
-| LLM client + provider chain | `app/ai/llm.py` |
-| Prompts | `app/ai/prompts/` |
-| Confidence | `app/ai/confidence.py` |
-| Free-form identify | `app/ai/identify.py` |
-| Title matching | `app/ai/matching.py` |
-| Cleaning/validation | `app/ai/cleaning.py` |
+The same memory in the same category and language is answered from Redis for ten minutes and
+doesn't count towards the daily limit. Votes are applied after the cache, so they work at once.

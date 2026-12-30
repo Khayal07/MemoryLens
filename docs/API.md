@@ -1,168 +1,121 @@
-# REST API Reference
+# API
 
-Base path: **`/api/v1`**. All bodies are JSON. Interactive docs (development only):
-`http://localhost:8000/docs`.
+Base path `/api/v1`, JSON in and out. In development the interactive docs are at
+http://localhost:8000/docs.
 
-## Conventions
+**Login.** Send `Authorization: Bearer <access_token>`. Access tokens last 15 minutes, refresh
+tokens 7 days. Everything needs a login except register, login, refresh, shared searches,
+similar items and health.
 
-- **Auth**: send `Authorization: Bearer <access_token>`. Access tokens live 15 min;
-  refresh tokens 7 days. Get them from `/auth/register` or `/auth/login`.
-- **Errors**: a consistent envelope — `{"error": {"code": "...", "message": "..."}}`.
-  Codes: `bad_request` (400), `unauthorized` (401), `not_found` (404), `conflict`
-  (409), `validation_error` (422), `rate_limited` (429).
-- **Rate limits**: auth endpoints 20/min per IP; `/search` per-user (see below).
+**Errors** always look like `{"error": {"code": "not_found", "message": "..."}}`.
 
-Legend: 🔓 public · 🔒 requires access token.
+| Status | Code | When |
+|---|---|---|
+| 401 | `unauthorized` | no token, an expired one, or a wrong password |
+| 404 | `not_found` | also for things that belong to someone else |
+| 409 | `conflict` | email or collection name already taken |
+| 413 | `http_error` | body over 64 KB |
+| 422 | `validation_error` | the message names the field, never the value |
+| 429 | `rate_limited` | too many requests, wait a minute |
+| 429 | `daily_limit` | no searches left today |
+| 500 | `internal_error` | details are only in the log, under the `X-Request-ID` of the reply |
 
----
+## Accounts
 
-## Auth — `/api/v1/auth`
-
-| Method | Path | Auth | Body | Returns |
-|---|---|---|---|---|
-| POST | `/register` | 🔓 | `{email, password}` (password 8–128) | `201` `TokenResponse` |
-| POST | `/login` | 🔓 | `{email, password}` | `TokenResponse` |
-| POST | `/refresh` | 🔓 | `{refresh_token}` | `TokenResponse` (new pair) |
-| GET | `/me` | 🔒 | — | `{id, email}` |
-
-`TokenResponse` = `{access_token, refresh_token, token_type:"bearer"}`.
-The whole router is rate-limited to 20 requests/min per IP.
-
----
-
-## Search — `/api/v1`
-
-| Method | Path | Auth | Notes |
+| Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/search` | 🔒 | Run a search. Paid LLM call — see limits below. |
-| GET | `/searches` | 🔒 | The caller's search history (latest 50). |
-| POST | `/searches/{id}/share` | 🔒 | Mint (idempotent) a public share token for own search. |
-| GET | `/share/{token}` | 🔓 | Fetch a shared search snapshot (read-only). |
+| POST | `/auth/register` | `email`, `password` (8 to 128 characters) | 201, tokens |
+| POST | `/auth/login` | `email`, `password` | tokens |
+| POST | `/auth/refresh` | `refresh_token` | new tokens |
+| GET | `/auth/me` | | `id`, `email` |
 
-**`POST /search`** — body `{category, query}` (query 3–1000 chars).
-Returns `SearchResponse`:
+## Searches
+
+| Method | Path | Returns |
+|---|---|---|
+| POST | `/search` | the answer, see below |
+| GET | `/searches` | the last 50 searches, newest first |
+| GET | `/searches/{id}` | one of them, exactly as it was answered |
+| POST | `/searches/{id}/share` | `token` for a public link, the same one every time |
+| GET | `/share/{token}` | a shared search, no login needed |
+
+`POST /search` takes `category` (`movies`, `tv`, `songs`, `books`, `games`, `actors`), `query`
+(3 to 1000 characters) and optionally `language` (`en` or `az`) for the answer. It returns:
 
 ```jsonc
 {
-  "query": "twelve jurors argue in a hot room",
+  "query": "a little clownfish gets taken by a diver, his nervous dad crosses the ocean to get him back",
   "category": "movies",
-  "search_id": 1234,
-  "results": [
+  "search_id": 16,
+  "results": [                       // best match first, at most 5
     {
-      "item_id": 42,
-      "title": "12 Angry Men",
-      "description": "…",
-      "image_url": "https://…",
-      "source_url": "https://…",
-      "metadata": {},                 // internal keys (source/image_url) hidden by UI
-      "confidence": 92.0,             // computed 0–100, not the model's claim
-      "reason": "A jury deliberates a murder verdict in a single room…",
-      "breakdown": {"llm": 40.1, "rerank": 30.5, "retrieval": 21.4},
-      "confidence_note": null         // free-form answers explain their own confidence
+      "item_id": 792,
+      "title": "Finding Nemo",
+      "description": "Nemo, an adventurous young clownfish, ...",
+      "image_url": "https://image.tmdb.org/t/p/w500/...",
+      "source_url": "https://www.themoviedb.org/movie/12",
+      "metadata": {"year": "2003", "popularity": 26.142},
+      "evidence": [                  // why: the closest catalog sentence per part of the memory
+        {
+          "said": "a little clownfish gets taken by a diver",
+          "found": "Nemo, an adventurous young clownfish, is unexpectedly taken from ...",
+          "closeness": 0.65,         // cosine similarity; unrelated texts get about 0.48
+          "shared": [{"said": "clownfish", "found": "clownfish"}]
+        }
+      ],
+      "ranks": {"meaning": 1, "words": 12, "close_reading": 1},  // null: the model named it
+      "reason": "This is Finding Nemo: ...",                      // written by the model
+      "confidence": 75.1,            // decides the order, not a probability
+      "breakdown": {"llm": 50.0, "rerank": 10.1, "retrieval": 15.0},
+      "confidence_note": null
     }
-    // …alternatives
   ],
-  "suggestion": null,                 // soft "did you mean <category>?" nudge, or null
-  "clarifying_question": null         // Akinator mode: one refining question, or null
+  "suggestion": null,                // {"suspected_category", "message"}
+  "clarifying_question": null,       // one question if the match is weak
+  "translation": null,               // the English text that was searched
+  "degraded": false,                 // true: the model didn't answer, search results only
+  "catalog_size": 719
 }
 ```
 
-**Rate limits on `/search`** (why login is required — every request maps to a user we
-can bill and cap):
-- **Burst**: `SEARCH_RATE_PER_MIN` requests/min per user (default 10) → `429`.
-- **Daily**: `SEARCH_DAILY_QUOTA` searches/day per user (default 50) → `429`.
+A title from outside the catalog has `metadata.source` = `"gpt-knowledge"` and no evidence.
 
-Free-form (world-knowledge) best matches carry `metadata.source == "gpt-knowledge"`.
+Limits: 10 searches a minute and 50 a day per user, 1000 a day for all users together. Only
+searches that really run count towards the day.
 
----
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/items/{id}/similar?limit=6` | closest catalog items, at most 50, no login needed |
+| POST | `/feedback` | `item_id`, `vote` (1 or -1), optional `search_id`; one vote per user and item |
 
-## Items — `/api/v1`
+## Collections
 
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| GET | `/items/{item_id}/similar` | 🔓 | Catalog neighbours ("more like this"). `?limit=` 1–50 (default 6). |
+| Method | Path | Body |
+|---|---|---|
+| GET | `/collections` | |
+| POST | `/collections` | `name` (1 to 80 characters) |
+| PATCH | `/collections/{id}` | `name` |
+| DELETE | `/collections/{id}` | |
+| POST | `/collections/{id}/items` | `item_id` |
+| DELETE | `/collections/{id}/items/{item_id}` | |
 
-Returns a list of `SimilarItem` = `{item_id, title, description, image_url, source_url, metadata}`.
+## Map, usage, daily challenge
 
----
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/constellation` | `nodes` (best matches and saved items, at most 60) and `edges` between similar ones |
+| GET | `/analytics` | counts for the user's own searches and votes |
+| GET | `/challenge/today` | the clues earned so far; the answer only once the day is finished |
+| POST | `/challenge/guess` | takes `guess`; the same shape, plus `correct` |
 
-## Collections (favourites) — `/api/v1`
+## Operations
 
-All 🔒 and owner-scoped.
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health`, `/readyz` | `/readyz` is 503 if Postgres or Redis is down |
+| GET | `/metrics` | Prometheus. In production only with `METRICS_TOKEN` set, sent as `X-Metrics-Token` |
+| GET | `/admin/catalog/stats` | rows per category |
+| POST | `/admin/ingest` | `category`, `source`, `limit` |
+| POST | `/admin/backfill/song-covers` | fills missing covers |
 
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | `/collections` | — | `CollectionOut[]` (with items) |
-| POST | `/collections` | `{name}` (1–80) | `201` `CollectionOut` (409 on dup name) |
-| PATCH | `/collections/{id}` | `{name}` | `CollectionOut` (rename) |
-| DELETE | `/collections/{id}` | — | `204` |
-| POST | `/collections/{id}/items` | `{item_id}` | `204` (add) |
-| DELETE | `/collections/{id}/items/{item_id}` | — | `204` (remove) |
-
-`CollectionOut` = `{id, name, created_at, items: SavedItem[]}`;
-`SavedItem` = `{item_id, title, description, image_url, source_url, category, metadata}`.
-
----
-
-## Feedback — `/api/v1`
-
-| Method | Path | Auth | Body |
-|---|---|---|---|
-| POST | `/feedback` | 🔒 | `{search_id?, item_id, vote}` where `vote ∈ {-1, 1}` → `204` |
-
-Upserts one vote per `(user, item)`. A `search_id` is only linked when it belongs to
-the voting user (else detached). Votes nudge grounded confidence ±8 pts on future
-searches (`feedback_service.apply_feedback`).
-
----
-
-## Analytics — `/api/v1`
-
-| Method | Path | Auth | Returns |
-|---|---|---|---|
-| GET | `/analytics` | 🔒 | `AnalyticsOverview` (global usage) |
-
-`AnalyticsOverview` = totals, `searches_last_7d`, `avg_confidence`, grounded vs
-free-form counts, up/downvotes, `by_category[]`, `top_queries[]`.
-
----
-
-## Constellation — `/api/v1`
-
-| Method | Path | Auth | Returns |
-|---|---|---|---|
-| GET | `/constellation` | 🔒 | `{nodes[], edges[]}` |
-
-The caller's searched + saved items as a similarity star map. Nodes cap at 60; edges
-connect items with pairwise embedding cosine ≥ 0.55 (top-3 per node). Free-form (`gpt:*`)
-rows float unlinked (no embedding).
-
----
-
-## Daily Challenge — `/api/v1`
-
-Both 🔒.
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | `/challenge/today` | — | `ChallengeState` |
-| POST | `/challenge/guess` | `{guess}` (1–200) | `ChallengeState` (422 if finished) |
-
-`ChallengeState` = `{number, date, category, clues[], clues_total, guesses_used,
-guess_limit, solved, finished, correct?, answer?}`. Clues are gated: you only see the
-ones you've earned (guesses_used + 1). The `answer` is revealed only when finished
-(solved or out of 3 guesses). Guess matching is fuzzy (`ai/matching.same_title`).
-
----
-
-## Categories & health — `/api/v1`
-
-| Method | Path | Auth | Returns |
-|---|---|---|---|
-| GET | `/categories` | 🔓 | `[{key, display_name, config}]` |
-| GET | `/health` | 🔓 | `{status:"ok"}` (liveness) |
-| GET | `/readyz` | 🔓 | `{status, checks:{db, redis}}` — `503` if a dependency is down |
-| GET | `/metrics` | 🔓/🔒 | Prometheus metrics. Gated by `X-Metrics-Token` header when `METRICS_TOKEN` is set (production). |
-
-> In **production** (`ENV != development`), `/docs`, `/redoc`, and `/openapi.json` are
-> disabled, and `/metrics` requires the token.
+The admin paths need `ADMIN_TOKEN` to be set, sent as `X-Admin-Token`. Without it they answer 404.

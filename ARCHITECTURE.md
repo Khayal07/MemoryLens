@@ -1,66 +1,54 @@
-# Misremember — Architecture
-
-Misremember turns a fuzzy memory ("twelve people voting in one room") into real,
-grounded matches with a confidence score and an explanation. It never invents
-titles: the LLM only ranks and explains candidates retrieved from a real catalog.
-
-## System
+# Architecture
 
 ```
-┌────────────┐   /api/v1    ┌──────────────────────────────────────────┐
-│  React SPA │ ───────────▶ │              FastAPI (api)               │
-│ Vite + TS  │ ◀─────────── │  routers → services → AI pipeline        │
-└────────────┘              │                                          │
-                            │   ┌─ Postgres + pgvector (catalog,       │
-                            │   │   vectors, tsvector keyword)         │
-                            │   ├─ Redis (rate limit + search cache)   │
-                            │   └─ OpenRouter (LLM reasoning only)      │
-                            └───────────────┬──────────────────────────┘
-                              local models: bge embeddings + cross-encoder rerank
+ browser            React app (Vite, TypeScript)
+    │  /api/v1
+ FastAPI            api/v1      routes: validation, login, limits
+    │               services    one module per use case
+    │               ai          the search pipeline
+    │               infra       database, Redis, outside catalogs
+    ├── Postgres 16 + pgvector  catalog, vectors, keyword index, users, searches
+    ├── Redis                   answer cache and request limits
+    ├── local models            embeddings and reranker, on the CPU
+    └── OpenAI → OpenRouter     translation, rating, naming, one question
 ```
 
-Layered (Clean Architecture), dependencies point inward:
-`api` → `services` → `ai` / `domain` ← `infra`. The pipeline depends on **ports**
-(`app/ai/ports.py`) so each stage is swappable.
+## The search
 
-## Search pipeline (`app/ai/pipeline.py`)
+`ai/pipeline.py` runs these steps. [docs/PIPELINE.md](docs/PIPELINE.md) explains each one.
 
-```
-validate → clean (+injection scrub) → hybrid retrieve → rerank → LLM reason →
-confidence → alternatives → mismatch suggestion → response
-```
+1. Clean the text. Translate it to English if needed: the local models only know English.
+2. Search the catalog twice, by meaning (vectors) and by words (full text), and merge the
+   two rankings.
+3. Let a cross-encoder read the memory together with each of the best 30 and keep 12.
+4. Ask the language model three things at once: rate the 12, name a title from your own
+   knowledge, write one follow-up question.
+5. Order the results. The named title is used only if the catalog has no confident match.
+6. For each part of the memory, find the closest sentence of the catalog text. This is what
+   the page shows as the reason.
 
-| Stage | Where | Notes |
-|---|---|---|
-| Validate / clean | `ai/cleaning.py` | length, whitespace, prompt-injection scrub |
-| Hybrid retrieve | `ai/retriever.py` | pgvector cosine kNN + tsvector keyword, **category-filtered**, fused by RRF (`ai/fusion.py`) |
-| Rerank | `ai/reranker.py` | local cross-encoder over the fused top-N |
-| Reason | `ai/llm.py` + `ai/prompts/` | OpenRouter; selects/explains candidates only; strict JSON (`ai/reasoning.py`) with repair retry |
-| Confidence | `ai/confidence.py` | blended: LLM rating + sigmoid(rerank) + retrieval — *computed, not claimed* |
-| Mismatch | pipeline | soft "switch category?" suggestion; never auto-switches |
+Steps 2, 3 and 6 run locally and cost nothing. If the model doesn't answer, the search
+returns the local ranking and says so (`degraded`).
 
-Steps before the LLM are deterministic and free (local models). Only reasoning
-hits the network. On any LLM/parse failure the pipeline falls back to rerank order.
+## Decisions worth knowing
 
-## Data model (`app/infra/models.py`)
+- **Evidence is computed, not written.** The sentences next to a result come from the same
+  embedding model that found it. A language model can invent a reason, a quote from the
+  catalog can't be invented.
+- **Titles from outside the catalog are stored but never searched.** They get a row without
+  a vector, so they can be saved and shared but can't show up as catalog matches.
+- **The database connection is given back while the model is thinking.** Calls take seconds,
+  and a few slow searches would otherwise use up the pool.
+- **Limits survive a Redis failure.** Counters move to process memory, because an outage
+  must not open the paid search or the login.
+- **Past answers are stored whole.** History and shared links show what was found then,
+  without running or paying for the search again.
+- **One category per search.** It is a filter in SQL, so a film search never returns a song.
+  If the memory sounds like another category, the page suggests it.
 
-`users · categories · items · item_embeddings(vector384, tsvector) · searches · search_results`
+## Adding a category
 
-Per-category fields live in `items.metadata (jsonb)`, so a new category needs **no
-schema change** — only a new ingestion adapter (`app/ingest/`) and a `categories`
-row. HNSW index on the vector, GIN on the tsvector.
-
-## Cross-cutting
-
-- **Auth**: Argon2 hashing, JWT access/refresh (`core/security.py`).
-- **Errors**: typed `AppError` → `{error:{code,message}}` envelope.
-- **Rate limiting**: Redis fixed-window, tighter on `/search` (`core/rate_limit.py`).
-- **Caching**: identical fragments skip the pipeline within TTL (`infra/cache.py`).
-- **Observability**: structured JSON logs + request id (`core/logging.py`,
-  `core/middleware.py`), Prometheus `/metrics`, `/health` + `/readyz` (db + redis).
-
-## Extending
-
-Add a category: append to `app/domain/categories.py`, add an ingestion adapter in
-`app/ingest/`, run `python -m scripts.ingest --category <key>`. Nothing in the
-pipeline or API changes.
+Add it to `backend/app/domain/categories.py`, write an adapter in `backend/app/ingest/`, and
+run `python -m scripts.ingest --category <key>`. Fields that only one category has live in
+`items.metadata`, so the tables stay the same. The frontend needs the key in
+`lib/types.ts` and its name in both files of `i18n/`.

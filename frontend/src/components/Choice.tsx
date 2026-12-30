@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import Glass from "./Glass";
 
 interface Option<T extends string> {
   value: T;
@@ -12,36 +13,43 @@ interface Props<T extends string> {
   label: string;
   options: Option<T>[];
   value: T;
-  onChange: (value: T) => void;
+  /** At once. */
+  onChange?: (value: T) => void;
+  /** When the lens has arrived. */
+  onLand?: (value: T) => void;
 }
 
 /** One choice out of a few, always visible. Radio buttons underneath, so arrow keys work. */
-export default function Choice<T extends string>({ group, label, options, value, onChange }: Props<T>) {
-  const bar = useRef<HTMLDivElement>(null);
-
-  // On a phone the categories are wider than the screen.
-  useLayoutEffect(() => {
-    const item = bar.current!.querySelector(":checked")!.parentElement!;
-    const { left, width } = item.getBoundingClientRect();
-    const frame = bar.current!.getBoundingClientRect();
-    bar.current!.scrollLeft += left + width / 2 - (frame.left + frame.width / 2);
-  }, [value]);
+export default function Choice<T extends string>({ group, label, options, value, onChange, onLand }: Props<T>) {
+  const current = options.findIndex((option) => option.value === value);
+  const [chosen, setChosen] = useState(current);
+  useLayoutEffect(() => setChosen(current), [current]);
 
   return (
-    <div className={`bar ${group}`} role="radiogroup" aria-label={label} ref={bar}>
-      {options.map((option) => (
+    <Glass
+      className={group}
+      role="radiogroup"
+      aria-label={label}
+      faces={options.map((option) => option.face)}
+      chosen={chosen}
+      onLand={(i) => onLand?.(options[i].value)}
+    >
+      {options.map((option, i) => (
         <label key={option.value} className="item">
           <input
             type="radio"
             name={group}
             value={option.value}
             aria-label={option.name}
-            checked={option.value === value}
-            onChange={() => onChange(option.value)}
+            checked={i === chosen}
+            onChange={() => {
+              setChosen(i);
+              onChange?.(option.value);
+            }}
           />
           <span className="face">{option.face}</span>
         </label>
       ))}
-    </div>
+    </Glass>
   );
 }

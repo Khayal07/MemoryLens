@@ -13,13 +13,16 @@ interface Props {
   onText: (text: string) => void;
   category: Category;
   onCategory: (category: Category) => void;
+  /** The lens has arrived at the category: the moment to redraw the page. */
+  onCategoryShown?: (category: Category) => void;
   busy?: boolean;
   onSearch: (search: PendingSearch) => void;
   /** Why the last search failed. */
   error?: ReactNode;
 }
 
-export default function SearchForm({ text, onText, category, onCategory, busy, onSearch, error }: Props) {
+export default function SearchForm(props: Props) {
+  const { text, onText, category, onCategory, busy, onSearch, error } = props;
   const { t } = useI18n();
   const [problem, setProblem] = useState<Key | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -66,6 +69,7 @@ export default function SearchForm({ text, onText, category, onCategory, busy, o
         options={CATEGORIES.map((value) => ({ value, face: t(`category.${value}`) }))}
         value={category}
         onChange={onCategory}
+        onLand={props.onCategoryShown}
       />
       <p className="error" role="alert">{problem ? t(problem) : error}</p>
     </>

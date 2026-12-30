@@ -19,12 +19,13 @@ export default function Landing() {
   const draft = (useLocation().state as { draft?: PendingSearch } | null)?.draft;
   const [text, setText] = useState(draft?.query ?? "");
   const [category, setCategory] = useState<Category>(draft?.category ?? "movies");
+  const [shown, setShown] = useState(category);
   const examples = useQuery({
     queryKey: ["examples", lang],
     queryFn: async () => (await EXAMPLES[lang]()).default as unknown as Examples,
     staleTime: Infinity,
   });
-  const example = examples.data?.[category];
+  const example = examples.data?.[shown];
   useTitle();
 
   async function signUp(search: PendingSearch) {
@@ -40,6 +41,7 @@ export default function Landing() {
         onText={setText}
         category={category}
         onCategory={setCategory}
+        onCategoryShown={setShown}
         onSearch={(search) => void signUp(search)}
       />
       <p className="soft">
@@ -50,7 +52,7 @@ export default function Landing() {
       {example && (
         <>
           <p className="memory example">“{example.query}”</p>
-          <Result key={`${lang}-${category}`} answer={example} />
+          <Result key={`${lang}-${shown}`} answer={example} />
         </>
       )}
     </>

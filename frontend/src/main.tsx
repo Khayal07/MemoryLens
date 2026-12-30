@@ -7,6 +7,7 @@ import { AuthProvider } from "./auth/AuthContext";
 import { LanguageProvider } from "./i18n/LanguageContext";
 import { ApiError } from "./lib/api";
 import "./styles/base.css";
+import "./styles/glass.css";
 import "./styles/result.css";
 import "./styles/pages.css";
 

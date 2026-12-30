@@ -44,6 +44,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scrollbar-gutter: stable;
+  scroll-padding-top: 140px; /* what gets the focus must not end up below the bars */
 }
 body {
   display: flex;
@@ -270,6 +271,7 @@ header {
   display: flex;
   align-items: center;
   min-height: 44px;
+  margin-right: 208px; /* room for .switches, which stay there when the page scrolls */
   padding: 0 8px;
   font-size: 15px;
 }
@@ -286,111 +288,36 @@ footer p + p {
   margin-top: 8px;
 }
 
-/* A row of items of which one is current: pages, categories, theme, language. */
-.bar {
-  display: flex;
-  height: 52px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--box);
-}
-.item {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--soft);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.item:hover,
-.item[aria-current],
-.item:has(:checked) {
-  color: var(--text);
-}
-.item[aria-current],
-.item:has(:checked) {
-  background: var(--line);
-}
-.item input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  appearance: none;
-  border-radius: inherit;
-  cursor: pointer;
-}
-.item input:focus-visible,
-.item:focus-visible {
-  outline-offset: -3px;
-  border-radius: 999px;
-}
-.switches {
-  display: flex;
-  gap: 8px;
-}
-.switches .item {
-  padding: 0 8px;
-}
-.switches .icon {
-  width: 20px;
-  height: 20px;
-}
-.cats {
-  width: max-content;
-  max-width: 100%;
-  margin-top: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs {
-  display: none;
-}
-
 @media (max-width: 1143px) {
-  /* The pages move to a row of their own. */
-  header {
-    flex-wrap: wrap;
+  /* .nav moves to a row of its own. Visitors have none, they have .enter. */
+  header:not(:has(.enter)) {
     height: auto;
-    padding-block: 12px;
+    padding-block: 76px 12px;
   }
-  .nav {
-    order: 1;
-    margin-right: 1px; /* too wide to share its row with anything */
-  }
-  header::after {
-    content: "";
-    flex-basis: 100%;
+  .enter {
+    margin-right: 0;
   }
 }
 
 @media (max-width: 760px) {
+  html {
+    scroll-padding-block: 76px 96px;
+  }
   .page {
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
-  header {
-    padding-top: max(10px, env(safe-area-inset-top));
+  header,
+  header:not(:has(.enter)) {
+    height: auto;
+    padding-block: max(10px, env(safe-area-inset-top)) 10px;
     gap: 8px;
   }
   h1 {
     font-size: 24px;
   }
-  /* Pages are in the tab bar, and visitors find the links below the search box. */
-  .nav,
+  /* Visitors find the link below the search box. */
   .enter {
     display: none;
-  }
-  .switches {
-    gap: 6px;
-  }
-  .switches .item {
-    padding: 0;
   }
   main {
     padding-bottom: 56px;
@@ -401,31 +328,12 @@ footer p + p {
   #root:has(.tabs) footer {
     padding-bottom: calc(112px + env(safe-area-inset-bottom));
   }
-  .tabs {
-    position: fixed;
-    z-index: 10;
-    left: 16px;
-    right: 16px;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    max-width: 420px;
-    height: 64px;
-    margin: 0 auto;
+}
+@media (max-width: 349px) {
+  header {
+    gap: 6px;
   }
-  .tabs .item {
-    padding: 0;
-    font-size: 11px;
-    line-height: 14px;
-    font-weight: 500;
-  }
-  .tabs .face {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-  }
-  .typing .tabs {
-    display: none;
+  .name {
+    font-size: 14px;
   }
 }

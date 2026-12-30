@@ -368,12 +368,6 @@ tfoot td {
     flex-basis: 100%;
     padding-inline: 8px;
   }
-  .cats {
-    border-radius: 24px;
-  }
-  .cats .item {
-    padding: 0 13px;
-  }
   .best {
     grid-template: "image title" auto "match match" auto / min(var(--image, 120px), 120px) minmax(0, 1fr);
     column-gap: 20px;

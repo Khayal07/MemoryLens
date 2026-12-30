@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
-import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, ScrollRestoration, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n, type Lang } from "../i18n/LanguageContext";
 import { applyTheme, currentTheme, type Theme } from "../lib/theme";
@@ -7,18 +7,24 @@ import { useTyping } from "../lib/hooks";
 import Choice from "./Choice";
 import Icon from "./Icon";
 import { Loading } from "./Notice";
+import Pages from "./Pages";
 
+/** On phones the last three are under "More". */
 const PAGES = [
-  ["/", "search"],
-  ["/history", "history"],
-  ["/collections", "collections"],
-  ["/constellation", "map"],
-  ["/challenge", "daily"],
-  ["/analytics", "usage"],
+  { path: "/", name: "search", covers: (path: string) => path.startsWith("/searches/") },
+  { path: "/history", name: "history" },
+  { path: "/collections", name: "collections" },
+  { path: "/constellation", name: "map" },
+  { path: "/challenge", name: "daily" },
+  { path: "/analytics", name: "usage" },
 ] as const;
-/** On phones the last three pages are under "More". */
-const TABS = [PAGES[0], PAGES[1], PAGES[2], ["/more", "more"]] as const;
-const UNDER_MORE: string[] = PAGES.slice(3).map(([path]) => path);
+const [SEARCH, HISTORY, COLLECTIONS, ...REST] = PAGES;
+const MORE = {
+  path: "/more",
+  name: "more",
+  covers: (path: string) => REST.some((page) => page.path === path),
+} as const;
+const TABS = [SEARCH, HISTORY, COLLECTIONS, MORE] as const;
 
 const SOURCES = [
   ["TMDB", "https://www.themoviedb.org"],
@@ -30,14 +36,8 @@ const SOURCES = [
 export default function Layout() {
   const { t } = useI18n();
   const auth = useAuth();
-  const { pathname } = useLocation();
   const isMember = auth.status === "member";
   useTyping();
-
-  const isAt = (path: string) =>
-    path === pathname ||
-    (path === "/" && pathname.startsWith("/searches/")) ||
-    (path === "/more" && UNDER_MORE.includes(pathname));
 
   return (
     <>
@@ -45,13 +45,11 @@ export default function Layout() {
       <header className="page">
         <Link className="name" to="/">Misremember</Link>
         {isMember && (
-          <nav className="bar nav" aria-label={t("nav.main")}>
-            {PAGES.map(([path, name]) => (
-              <Link key={path} className="item" to={path} aria-current={isAt(path) ? "page" : undefined}>
-                <span className="face">{t(`nav.${name}`)}</span>
-              </Link>
-            ))}
-          </nav>
+          <Pages
+            name="nav"
+            label={t("nav.main")}
+            pages={PAGES.map((page) => ({ ...page, face: t(`nav.${page.name}`) }))}
+          />
         )}
         {auth.status === "guest" && (
           <Link className="enter" to="/login">{t("login.title")}</Link>
@@ -67,16 +65,20 @@ export default function Layout() {
 
       <Footer />
       {isMember && (
-        <nav className="bar tabs" aria-label={t("nav.main")}>
-          {TABS.map(([path, name]) => (
-            <Link key={path} className="item" to={path} aria-current={isAt(path) ? "page" : undefined}>
-              <span className="face">
-                <Icon name={name} />
-                {t(`nav.${name}`)}
-              </span>
-            </Link>
-          ))}
-        </nav>
+        <Pages
+          name="tabs"
+          label={t("nav.main")}
+          shape={{ zoom: 1.07, band: 9 }}
+          pages={TABS.map((page) => ({
+            ...page,
+            face: (
+              <>
+                <Icon name={page.name} />
+                <span>{t(`nav.${page.name}`)}</span>
+              </>
+            ),
+          }))}
+        />
       )}
       <ScrollRestoration />
     </>
@@ -97,7 +99,7 @@ function Switches() {
           { value: "light", face: <Icon name="light" />, name: t("theme.light") },
         ]}
         value={theme}
-        onChange={setTheme}
+        onLand={setTheme}
       />
       <Choice<Lang>
         group="lang"
@@ -107,7 +109,7 @@ function Switches() {
           { value: "az", face: "AZ", name: "Azərbaycanca" },
         ]}
         value={lang}
-        onChange={setLang}
+        onLand={setLang}
       />
     </div>
   );

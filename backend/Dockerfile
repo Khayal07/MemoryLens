@@ -7,7 +7,7 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 # CPU wheels: the default torch build drags in several GB of CUDA libraries.
-RUN pip install --no-cache-dir --upgrade pip \
+RUN pip install --no-cache-dir --upgrade pip setuptools \
  && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install --no-cache-dir ".[ai]"
 

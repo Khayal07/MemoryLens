@@ -6,9 +6,10 @@ import pytest
 from app.ai.types import catalog_text
 from app.domain.categories import CATEGORY_KEYS
 from app.ingest.fixture_adapter import FixtureAdapter
-from app.ingest.openlibrary import normalize
+from app.ingest.openlibrary import clean, english_title, normalize
 from app.ingest.registry import get_adapter
-from app.ingest.tmdb import TMDBAdapter, describe_actor
+from app.ingest.runner import REFRESHABLE
+from app.ingest.tmdb import TMDBAdapter, best_roles, describe_actor
 
 
 @pytest.mark.parametrize("key", sorted(CATEGORY_KEYS))
@@ -101,19 +102,6 @@ def test_without_an_english_description_the_themes_are_used():
     assert item.description == "Themes: Horror, Vampires. A book by Bram Stoker."
 
 
-@pytest.mark.parametrize(
-    ("title", "english", "expected"),
-    [
-        ("Die Verwandlung", "Metamorphosis", "Metamorphosis"),
-        ("Romeo and Juliet", "The Tragedy of Romeo and Juliet", "Romeo and Juliet"),
-        ("1984", "Nineteen Eighty-Four", "1984"),
-    ],
-)
-def test_a_book_goes_by_its_english_name(title, english, expected):
-    editions = {"docs": [{"title": english, "language": ["eng"]}]}
-    assert _book(title=title, editions=editions).title == expected
-
-
 # --- actors --------------------------------------------------------------------------------
 
 
@@ -130,12 +118,64 @@ def test_an_actor_is_described_by_their_roles():
         _role("Guest", "A Series", 80, episode_count=1),
         _role("Waiter", "A Film", 70, order=40),
     ]
-    person = {"biography": "He is an actor.", "combined_credits": {"cast": cast}}
-    assert describe_actor(person) == (
+    roles = best_roles({"combined_credits": {"cast": cast}})
+    assert describe_actor("He is an actor.", roles) == (
         "He is an actor. Neo in The Matrix (1999). A hacker wakes up. "
         "John Wick in John Wick (2014)."
     )
 
 
 def test_an_actor_without_known_roles_has_no_text():
-    assert describe_actor({"biography": "", "combined_credits": {"cast": []}}) == ""
+    assert describe_actor("", best_roles({"combined_credits": {"cast": []}})) == ""
+
+
+def _refresh(monkeypatch, category, row):
+    monkeypatch.setattr(TMDBAdapter, "_details", lambda *_: [row])
+    return list(TMDBAdapter(category).refresh(["tmdb:1"]))
+
+
+def test_refreshed_actors_keep_their_titles_and_survive_nulls(monkeypatch):
+    credit = {"character": "Neo", "title": "The Matrix", "order": None, "episode_count": None}
+    person = {"id": 1, "name": "Keanu Reeves", "combined_credits": {"cast": [credit]}}
+    [item] = _refresh(monkeypatch, "actors", person)
+    assert item.metadata == {"known_for": ["The Matrix"]}
+
+
+def test_a_refresh_never_replaces_a_text_by_nothing(monkeypatch):
+    row = {"id": 1, "title": "M", "overview": None, "poster_path": "/m.jpg"}
+    assert _refresh(monkeypatch, "movies", row) == []
+
+
+def test_everything_refreshable_has_an_adapter_that_can():
+    for category in REFRESHABLE:
+        assert hasattr(get_adapter(category, "live"), "refresh")
+
+
+@pytest.mark.parametrize(
+    ("title", "edition", "expected"),
+    [
+        ("Die Verwandlung", "Metamorphosis", "Metamorphosis"),
+        ("Le fantôme de l'opéra", "The Phantom of the Opera", "The Phantom of the Opera"),
+        ("Il nome della rosa", "The Name of the Rose (with a postscript)", "The Name of the Rose"),
+        ("And Then There Were None", "Ten Little Indians", "And Then There Were None"),
+        ("1984", "Nineteen Eighty-Four", "1984"),
+        ("Diego", "Rivera", "Diego"),
+        ("Romeo and Juliet", "The Tragedy of Romeo and Juliet", "Romeo and Juliet"),
+    ],
+)
+def test_only_foreign_titles_are_replaced(title, edition, expected):
+    editions = {"docs": [{"title": edition, "language": ["eng"]}]}
+    assert english_title({"key": "/works/X", "title": title, "editions": editions}) == expected
+
+
+def test_a_translation_into_another_language_is_no_english_title():
+    editions = {"docs": [{"title": "Marsjanin", "language": ["pol", "eng"]}]}
+    doc = {"key": "/works/X", "title": "Der Marsianer", "editions": editions}
+    assert english_title(doc) == "Der Marsianer"
+
+
+def test_only_a_source_note_ends_a_description():
+    assert clean("Water is the best resource: whoever has it wins.").endswith("wins.")
+    assert clean("He learns the truth about the source: a well.").endswith("a well.")
+    assert clean("A whale hunt. (source: Penguin)") == "A whale hunt."
+    assert clean("A whale hunt.\nSource: Penguin") == "A whale hunt."

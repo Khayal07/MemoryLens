@@ -74,7 +74,6 @@ class TMDBAdapter:
 
     def _with_credits(self, client: httpx.Client, people: list[dict]) -> list[dict]:
         """The list only names three titles per person. The roles are on their own page."""
-
         details = self._details(client, [person["id"] for person in people])
         return [{**person, **more} for person, more in zip(people, details, strict=True)]
 
@@ -94,19 +93,21 @@ class TMDBAdapter:
         ids = [external_id.removeprefix("tmdb:") for external_id in external_ids]
         with httpx.Client(timeout=20.0) as client:
             rows = self._details(client, ids)
-        yield from filter(None, map(self._normalize, rows))
+        for item in map(self._normalize, rows):
+            if item and item.description:  # never replace a text by nothing
+                yield item
 
     def _normalize(self, row: dict) -> NormalizedItem | None:
         title = row.get(self._cfg["title"])
         if not title:
             return None
         if self.category_key == "actors":
-            known = [k.get("title") or k.get("name") for k in row.get("known_for", [])]
-            description = describe_actor(row) or f"Known for: {', '.join(filter(None, known))}."
+            roles = best_roles(row)
+            description = describe_actor(row.get("biography"), roles)
             poster = row.get("profile_path")
-            metadata = {"known_for": [k for k in known if k]}
+            metadata = {"known_for": [_title(role) for role in roles[:3]]}
         else:
-            description = row.get("overview", "")
+            description = row.get("overview") or ""
             poster = row.get("poster_path")
             year = (row.get(self._cfg["date"]) or "")[:4]
             metadata = {"year": year, "popularity": row.get("popularity")}
@@ -129,25 +130,31 @@ class TMDBAdapter:
         )
 
 
-def describe_actor(person: dict) -> str:
-    """People remember an actor by a role: "the one who played Neo". So the text names the
-    best known characters, each with the first sentence about that title."""
-    roles, characters = [], set()
+def best_roles(person: dict) -> list[dict]:
+    """The credits an actor is known for: one per character, without small parts."""
+    roles: dict[str, dict] = {}
     credits = person.get("combined_credits", {}).get("cast", [])
     for credit in sorted(credits, key=lambda c: c.get("vote_count") or 0, reverse=True):
         character = (credit.get("character") or "").split(" / ")[0].strip()
-        minor = credit.get("order", 0) > 15 or credit.get("episode_count", 99) < 5
-        if not character or minor or character in characters or "Self" in character:
-            continue
-        characters.add(character)
-        year = (credit.get("release_date") or credit.get("first_air_date") or "")[:4]
-        title = credit.get("title") or credit.get("name")
-        plot = shorten(credit.get("overview") or "", 220) if credit.get("overview") else ""
-        roles.append(f"{character} in {title} ({year}). {plot}".strip())
-        if len(roles) == MAX_ROLES:
-            break
-    biography = person.get("biography")
-    return " ".join([*([shorten(biography, 200)] if biography else []), *roles])
+        minor = (credit.get("order") or 0) > 15 or (credit.get("episode_count") or 99) < 5
+        if character and not minor and "Self" not in character:
+            roles.setdefault(character, {**credit, "character": character})
+    return list(roles.values())[:MAX_ROLES]
+
+
+def describe_actor(biography: str | None, roles: list[dict]) -> str:
+    """People remember an actor by a role: "the one who played Neo". So the text names the
+    best known characters, each with the first sentence about that title."""
+    sentences = [shorten(biography, 200)] if biography else []
+    for role in roles:
+        year = (role.get("release_date") or role.get("first_air_date") or "")[:4]
+        plot = shorten(role["overview"], 220) if role.get("overview") else ""
+        sentences.append(f"{role['character']} in {_title(role)} ({year}). {plot}".strip())
+    return " ".join(sentences)
+
+
+def _title(credit: dict) -> str:
+    return credit.get("title") or credit.get("name") or ""
 
 
 def _route(category_key: str) -> str:

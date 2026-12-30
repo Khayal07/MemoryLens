@@ -8,7 +8,6 @@ from itertools import batched
 import httpx
 
 from app.ai.language import is_english_text
-from app.ai.matching import slug
 from app.ai.sentences import shorten
 from app.ingest.base import NormalizedItem
 
@@ -30,6 +29,19 @@ SUBJECTS = [
     "young_adult",
     "classic_literature",
 ]
+# Untranslated, or simply wrong, at Open Library.
+TITLES = {
+    "/works/OL1089297W": "The Prince",
+    "/works/OL10263W": "The Little Prince",
+    "/works/OL20019347W": "Before the Coffee Gets Cold",
+    "/works/OL27297240W": "Hunting Adeline",
+    "/works/OL36287W": "The Count of Monte Cristo",
+    "/works/OL492646W": "The Sea of Monsters",
+}
+_FOREIGN_TITLE = re.compile(
+    r"[^\W\d_a-zA-Z]|^(?:das|der|die|el|il|la|las|le|les|los|o|un|una|une) ", re.I
+)
+_NOTES = re.compile(r"\n\s*(?:-{3,}|\*{3,}|_{3,})|(?<=[.!?\n])\s*source:|[(\[]+source\b", re.I)
 FIELDS = (
     "key,title,author_name,first_publish_year,cover_i,subject,first_sentence,"
     "editions,editions.title,editions.language"
@@ -106,20 +118,19 @@ def normalize(doc: dict, description: str | dict | None) -> NormalizedItem:
 
 
 def english_title(doc: dict) -> str:
-    """Works are listed under their original title ("Die Verwandlung"). If the English
-    edition is called something else entirely, that is the name people remember."""
-    title = doc["title"]
+    """Works are listed under their original title ("Die Verwandlung"), but people remember
+    the name of the English edition. An English title is kept: editions of the same book
+    can be called anything."""
+    title = TITLES.get(doc["key"], doc["title"])
     edition = next(iter(doc.get("editions", {}).get("docs", [])), {})
-    english = edition.get("title") if "eng" in edition.get("language", []) else None
-    different = not set(slug(english or title).split("-")) & set(slug(title).split("-"))
-    if different and not title.isdigit():  # "1984" needs no translation
-        return english
+    if _FOREIGN_TITLE.search(title) and edition.get("language") == ["eng"]:
+        return re.sub(r"\s*\([^)]*\)$", "", edition["title"])
     return title
 
 
 def clean(description: str) -> str:
     """Plain text without markdown, source notes and the list of editions at the end."""
-    text = re.split(r"\n\s*(?:-{3,}|\*{3,}|_{3,})|\(?\[?source[:\]]", description, flags=re.I)[0]
+    text = _NOTES.split(description)[0]
     text = re.sub(r"^From \[[^\]]*\]\([^)]*\):?", "", text.strip())
     text = re.sub(r"^\s*\[\d+\]:.*$", "", text, flags=re.M)
     text = re.sub(r"\[([^\]]*)\](?:\([^)]*\)|\[\d+\])", r"\1", text)

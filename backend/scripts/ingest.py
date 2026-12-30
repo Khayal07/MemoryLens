@@ -9,7 +9,7 @@
 import argparse
 
 from app.domain.categories import CATEGORY_KEYS
-from app.ingest.runner import ingest_category, refresh_category
+from app.ingest.runner import REFRESHABLE, ingest_category, refresh_category
 
 
 def main() -> None:
@@ -20,11 +20,16 @@ def main() -> None:
     parser.add_argument("--source", choices=["auto", "fixture", "live"], default="auto")
     parser.add_argument("--limit", type=int, default=1000)
     parser.add_argument(
-        "--refresh", action="store_true", help="update the items already stored (TMDB, books)"
+        "--refresh",
+        action="store_true",
+        help=f"update the items already stored ({', '.join(REFRESHABLE)})",
     )
     args = parser.parse_args()
 
-    targets = sorted(CATEGORY_KEYS) if args.all else [args.category]
+    everything = REFRESHABLE if args.refresh else sorted(CATEGORY_KEYS)
+    targets = everything if args.all else [args.category]
+    if args.refresh and args.category not in (None, *REFRESHABLE):
+        parser.error(f"{args.category} can't be refreshed")
     total = 0
     for key in targets:
         if args.refresh:

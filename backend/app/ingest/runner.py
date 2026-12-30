@@ -18,6 +18,9 @@ from app.ingest.registry import get_adapter
 
 log = structlog.get_logger()
 
+# The categories whose source can be asked for items we already have.
+REFRESHABLE = ("actors", "books", "movies", "tv")
+
 
 def ingest_category(category_key: str, source: str = "auto", limit: int = 1000) -> int:
     """Ingest one category. Returns the number of items upserted."""

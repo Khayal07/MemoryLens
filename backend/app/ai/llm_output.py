@@ -1,11 +1,14 @@
 """What the model may answer with, and one tolerant parser for all of it."""
 
 import json
+import re
 from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
 MAX_TITLE = 300  # anything longer is a paragraph in the wrong place
+# *so* or **so**, but not M*A*S*H
+_EMPHASIS = re.compile(r"(?<!\w)(\*{1,2})(?=\S)([^*\n]+)(?<=\S)\1(?!\w)")
 
 
 class LLMOutputError(ValueError):
@@ -16,7 +19,7 @@ def _text(value: object) -> str:
     # Postgres can store neither NUL characters nor half of a surrogate pair, and a model
     # can write both as escapes.
     text = str(value if value is not None else "").encode("utf-8", "ignore").decode()
-    return text.replace("\x00", "").strip()
+    return _EMPHASIS.sub(r"\2", text.replace("\x00", "")).strip()
 
 
 def _title(value: object) -> str:

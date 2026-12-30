@@ -59,6 +59,19 @@ def test_text_is_trimmed_and_safe_for_postgres():
     assert named.detail == ""
 
 
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        ("In *Inception*, a thief...", "In Inception, a thief..."),
+        ("**Dark** and *Alien*", "Dark and Alien"),
+        ("M*A*S*H", "M*A*S*H"),
+        ("5 * 3 * 2", "5 * 3 * 2"),
+    ],
+)
+def test_emphasis_marks_are_removed_from_text(written, shown):
+    assert _matches({"item_id": 1, "reason": written, "rating": 0.9})[0].reason == shown
+
+
 @pytest.mark.parametrize("mismatch", [{}, "", "songs", False, [], {"message": "x"}, None])
 def test_a_malformed_side_remark_does_not_cost_the_matches(mismatch):
     match = {"item_id": 1, "rating": 0.9}

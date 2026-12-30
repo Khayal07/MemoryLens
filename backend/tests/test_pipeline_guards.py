@@ -64,7 +64,13 @@ def test_slug_collapses_and_trims():
 
 def test_slug_caps_length_and_never_empty():
     assert len(_slug("x" * 400)) <= 120
-    assert _slug("!!!") == "untitled"
+    assert _slug("!!!") == "!!!"
+
+
+def test_slug_keeps_other_scripts_apart_and_folds_accents():
+    assert _slug("Преступление и наказание") != _slug("Братья Карамазовы")
+    assert _slug("Amélie") == _slug("amelie")
+    assert _slug("Kəpənək") == "kəpənək"
 
 
 def _reasoning_with_mismatch(rating: float):

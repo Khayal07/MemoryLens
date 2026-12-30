@@ -2,13 +2,16 @@
 comparison) and the daily challenge (guess checking)."""
 
 import re
+import unicodedata
 
 
 def slug(title: str) -> str:
-    """Lowercase, keep [a-z0-9], collapse everything else to single hyphens, and cap
-    length so `gpt:<slug>` stays inside the external_id String(128) column."""
-    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    return s[:120] or "untitled"
+    """Letters and digits of any script, lowercase and without accents, joined by hyphens.
+    Capped so `gpt:<slug>` fits the external_id column. A title made only of symbols
+    keeps them, so two such titles stay different."""
+    decomposed = unicodedata.normalize("NFKD", title.casefold())
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return (re.sub(r"[\W_]+", "-", plain).strip("-") or plain.strip())[:120]
 
 
 def same_title(a: str, b: str) -> bool:

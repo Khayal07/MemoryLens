@@ -76,6 +76,9 @@ class CatDB:
     def execute(self, _stmt):
         return SimpleNamespace(scalar_one_or_none=lambda: self._category)
 
+    def commit(self):
+        pass
+
 
 def _pipeline(retriever, llm, song_guess_enabled=True):
     return SearchPipeline(

@@ -176,6 +176,9 @@ class SearchPipeline:
         # the default "answer in the memory's language" behaviour.
         language = normalize_language(language)
         category = self._resolve_category(db, category_key)
+        # Model calls take seconds. Ending the transaction hands the connection back to
+        # the pool meanwhile, otherwise a few slow searches would use up all of them.
+        db.commit()
 
         # English key for the local (English-only) retrieval + rerank models; the
         # original `cleaned` text still drives reasoning so answers stay in-language.
@@ -196,6 +199,7 @@ class SearchPipeline:
         candidates = self.retriever.search(
             db, category.id, keyword_query, k=30, embed_text=embed_text
         )
+        db.commit()
 
         if not candidates:
             # Nothing in the catalog resembled the memory — let the LLM name it.
@@ -544,9 +548,10 @@ class SearchPipeline:
         metadata: dict,
     ) -> int:
         """Find-or-create a catalog row for a free-form answer, keyed by
-        (category_id, "gpt:<slug>") so repeated searches reuse one row. No embedding is
-        created, so the row is invisible to retrieval. Falls back to item_id=0 on any DB
-        error so a search never fails on a materialize hiccup."""
+        (category_id, "gpt:<slug>") so repeated searches reuse one row. An existing row is
+        never changed: it is shared, so one user's search could otherwise rewrite what
+        others have saved. No embedding is created, so the row is invisible to retrieval.
+        Falls back to item_id=0 on any DB error so a search never fails here."""
         external_id = f"gpt:{_slug(title)}"
         try:
             item = db.execute(
@@ -565,16 +570,7 @@ class SearchPipeline:
                     source_url=source_url,
                 )
                 db.add(item)
-            else:
-                # Reuse the row but refresh it to THIS identification, so a re-searched
-                # title never shows a stale description/detail or a mismatched cover
-                # left by an earlier, different answer under the same slug.
-                item.description = description
-                item.item_metadata = metadata
-                item.source_url = source_url
-                if image_url:
-                    item.image_url = image_url
-            db.flush()
+                db.flush()
             return item.id
         except Exception as exc:  # pragma: no cover - defensive
             log.warning("pipeline.materialize_failed", error=str(exc))

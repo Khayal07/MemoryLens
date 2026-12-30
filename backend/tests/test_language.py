@@ -10,7 +10,14 @@ from app.schemas.search import SearchRequest
 
 
 @pytest.mark.parametrize(
-    "memory", ["qəribə bir film haqqında", "hakker haqqinda bir film", "gemi batir ve ask"]
+    "memory",
+    [
+        "qəribə bir film haqqında",
+        "hakker haqqinda bir film",
+        "gemi batir ve ask",
+        "it sahibini gozleyir",  # "it" is a dog
+        "he, hemin film",
+    ],
 )
 def test_azerbaijani_is_translated_with_or_without_diacritics(memory):
     assert needs_translation(memory)

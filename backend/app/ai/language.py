@@ -6,10 +6,10 @@ _CYRILLIC = re.compile(r"[\u0400-\u04FF]")
 _NON_ASCII_LETTER = re.compile(r"[^\W\d_a-zA-Z]")
 _WORD = re.compile(r"[a-z]+")
 # Frequent English words that aren't also Azerbaijani words typed without diacritics
-# ("is" is iş, "her" is hər, "on" is ten).
+# ("is" is iş, "her" is hər, "on" is ten, "it" is a dog, "he" is hə, "as" is hang).
 _ENGLISH = frozenset(
-    "the a of and with who his he she they that this from by for about where when to but was "
-    "are has gets into their while after what which it its as".split()
+    "the a of and with who his she they that this from by for about where when to but was "
+    "are has gets into their while after what which its him them were have you".split()
 )
 
 

@@ -8,11 +8,11 @@ from app.infra.db import get_db
 from app.infra.models import Collection, User
 from app.schemas.collections import (
     AddItemRequest,
-    CollectionCreate,
+    CollectionName,
     CollectionOut,
-    CollectionRename,
     SavedItem,
 )
+from app.schemas.common import RowId
 from app.services import collections_service
 
 router = APIRouter()
@@ -43,7 +43,7 @@ def list_collections(
 
 @router.post("/collections", response_model=CollectionOut, status_code=201)
 def create_collection(
-    body: CollectionCreate,
+    body: CollectionName,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CollectionOut:
@@ -52,8 +52,8 @@ def create_collection(
 
 @router.patch("/collections/{collection_id}", response_model=CollectionOut)
 def rename_collection(
-    collection_id: int,
-    body: CollectionRename,
+    collection_id: RowId,
+    body: CollectionName,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CollectionOut:
@@ -64,7 +64,7 @@ def rename_collection(
 
 @router.delete("/collections/{collection_id}", status_code=204)
 def delete_collection(
-    collection_id: int,
+    collection_id: RowId,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> None:
@@ -73,7 +73,7 @@ def delete_collection(
 
 @router.post("/collections/{collection_id}/items", status_code=204)
 def add_item(
-    collection_id: int,
+    collection_id: RowId,
     body: AddItemRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -83,8 +83,8 @@ def add_item(
 
 @router.delete("/collections/{collection_id}/items/{item_id}", status_code=204)
 def remove_item(
-    collection_id: int,
-    item_id: int,
+    collection_id: RowId,
+    item_id: RowId,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> None:

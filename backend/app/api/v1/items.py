@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.retriever import find_similar
 from app.infra.db import get_db
+from app.schemas.common import RowId
 from app.schemas.items import SimilarItem
 
 router = APIRouter()
@@ -13,7 +14,7 @@ router = APIRouter()
 
 @router.get("/items/{item_id}/similar", response_model=list[SimilarItem])
 def similar(
-    item_id: int,
+    item_id: RowId,
     # Cap the fan-out so a caller can't request an unbounded neighbour scan.
     limit: int = Query(6, ge=1, le=50),
     db: Session = Depends(get_db),

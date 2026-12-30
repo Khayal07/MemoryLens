@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ConflictError, NotFoundError
-from app.infra.models import Collection, CollectionItem, Item
+from app.infra.models import Collection, CollectionItem, Item, Search, SearchResult
 
 
 def list_collections(db: Session, user_id: int) -> Sequence[Collection]:
@@ -57,7 +57,8 @@ def delete_collection(db: Session, user_id: int, collection_id: int) -> None:
 
 def add_item(db: Session, user_id: int, collection_id: int, item_id: int) -> None:
     _owned(db, user_id, collection_id)
-    if db.get(Item, item_id) is None:
+    item = db.get(Item, item_id)
+    if item is None or not _can_save(db, user_id, item):
         raise NotFoundError("Item not found.")
     exists = db.execute(
         select(CollectionItem.id).where(
@@ -81,6 +82,20 @@ def remove_item(db: Session, user_id: int, collection_id: int, item_id: int) -> 
     if row is not None:
         db.delete(row)
         db.commit()
+
+
+def _can_save(db: Session, user_id: int, item: Item) -> bool:
+    """Catalog items are public. An answer the model named outside the catalog comes from
+    somebody's search, so only users who got it themselves may save (and so read) it."""
+    if not item.external_id.startswith("gpt:"):
+        return True
+    found = (
+        select(SearchResult.id)
+        .join(Search, Search.id == SearchResult.search_id)
+        .where(SearchResult.item_id == item.id, Search.user_id == user_id)
+        .limit(1)
+    )
+    return db.execute(found).first() is not None
 
 
 def _owned(db: Session, user_id: int, collection_id: int) -> Collection:

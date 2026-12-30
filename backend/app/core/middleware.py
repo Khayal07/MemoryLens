@@ -1,6 +1,5 @@
-"""Request middleware: assign a request id, time the request, emit one structured
-log line, and feed metrics. The route *template* (not the raw path) is used as a
-metric label to avoid unbounded cardinality."""
+"""Request middleware: request id, timing, one log line and metrics per request, a body
+size limit, a safe answer for unexpected errors, and security headers."""
 
 import time
 from uuid import uuid4
@@ -8,27 +7,35 @@ from uuid import uuid4
 import structlog
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+from starlette.responses import Response
 
 from app.core import metrics
+from app.core.errors import error_response
 
 log = structlog.get_logger()
 
+# The largest valid body is a 1000-character memory.
+MAX_BODY_BYTES = 64 * 1024
+_METHODS = {"GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"}
+
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(self, request: Request, call_next) -> Response:
         request_id = uuid4().hex[:12]
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
 
         start = time.perf_counter()
-        response = await call_next(request)
+        response = await _respond(request, call_next)
         elapsed = time.perf_counter() - start
 
-        route = _route_template(request)
-        metrics.observe(request.method, route, response.status_code, elapsed)
+        # Labels must come from a fixed set: a scanner sends endless paths and methods.
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        method = request.method if request.method in _METHODS else "other"
+        metrics.observe(method, route, response.status_code, elapsed)
         log.info(
             "request",
-            method=request.method,
+            method=method,
             route=route,
             status=response.status_code,
             duration_ms=round(elapsed * 1000, 1),
@@ -37,40 +44,33 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
-def _route_template(request: Request) -> str:
-    route = request.scope.get("route")
-    return getattr(route, "path", request.url.path)
-
-
-# A conservative policy for a self-hosted SPA + API. `img-src` allows the external
-# poster/cover art (https) and inline data URIs; `style-src` allows the inline styles
-# the Vite/Tailwind build injects. Tighten further once a nonce pipeline exists.
-_CSP = (
-    "default-src 'self'; "
-    "img-src 'self' data: https:; "
-    "style-src 'self' 'unsafe-inline'; "
-    "connect-src 'self'; "
-    "frame-ancestors 'none'; "
-    "base-uri 'self'"
-)
+async def _respond(request: Request, call_next) -> Response:
+    length = request.headers.get("content-length", "0")
+    if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+        return error_response(413, "too_large", "Request is too large.")
+    try:
+        return await call_next(request)
+    except Exception:
+        log.exception("request.failed")
+        return error_response(500, "internal_error", "Something went wrong on our side.")
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """Attach hardening headers to every response. HSTS is only emitted outside
-    development (it requires HTTPS and would break plain-HTTP local dev)."""
+    """The API only serves JSON, so its CSP allows nothing. Development skips CSP because
+    /docs loads its page from a CDN, and HSTS because it needs HTTPS."""
 
-    def __init__(self, app, production: bool = False) -> None:
+    def __init__(self, app, production: bool) -> None:
         super().__init__(app)
-        self.production = production
+        self.headers = {
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+        }
+        if production:
+            self.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+            self.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
 
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(self, request: Request, call_next) -> Response:
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = _CSP
-        if self.production:
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=63072000; includeSubDomains"
-            )
+        response.headers.update(self.headers)
         return response

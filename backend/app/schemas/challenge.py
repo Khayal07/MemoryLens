@@ -3,6 +3,8 @@ finished (solved or out of guesses) — clue gating is enforced server-side."""
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import SafeText
+
 
 class ChallengeAnswer(BaseModel):
     title: str
@@ -28,4 +30,4 @@ class ChallengeState(BaseModel):
 
 
 class GuessRequest(BaseModel):
-    guess: str = Field(min_length=1, max_length=200)
+    guess: SafeText = Field(min_length=1, max_length=200)

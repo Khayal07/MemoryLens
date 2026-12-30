@@ -3,7 +3,9 @@
 Services raise these; the API translates them to HTTP responses in main.py."""
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 
 class AppError(Exception):
@@ -40,7 +42,7 @@ class RateLimitedError(AppError):
     code = "rate_limited"
 
 
-def _envelope(status_code: int, code: str, message: str) -> JSONResponse:
+def error_response(status_code: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
         content={"error": {"code": code, "message": message}},
@@ -48,4 +50,16 @@ def _envelope(status_code: int, code: str, message: str) -> JSONResponse:
 
 
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-    return _envelope(exc.status_code, exc.code, exc.message)
+    return error_response(exc.status_code, exc.code, exc.message)
+
+
+async def request_validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Names the field and the problem. FastAPI's default also echoes the submitted
+    value, which can be a password."""
+    first = exc.errors()[0]
+    field = first["loc"][-1] if first["loc"] else "request"
+    return error_response(422, "validation_error", f"{field}: {first['msg']}")
+
+
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    return error_response(exc.status_code, "http_error", str(exc.detail))

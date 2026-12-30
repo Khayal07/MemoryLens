@@ -8,7 +8,8 @@ from sqlalchemy import text
 
 from app.core import metrics
 from app.core.config import get_settings
-from app.core.errors import UnauthorizedError
+from app.core.errors import NotFoundError, UnauthorizedError
+from app.core.security import token_matches
 from app.infra.db import engine
 from app.infra.redis import get_redis
 
@@ -32,11 +33,12 @@ def readyz() -> JSONResponse:
 
 @router.get("/metrics")
 def prometheus_metrics(x_metrics_token: str | None = Header(default=None)) -> Response:
-    # When a metrics token is configured (production), require it; a blank token
-    # (development) leaves the endpoint open for local scraping.
-    expected = get_settings().metrics_token
-    if expected and x_metrics_token != expected:
-        raise UnauthorizedError("Invalid or missing metrics token.")
+    settings = get_settings()
+    if settings.metrics_token:
+        if not token_matches(x_metrics_token, settings.metrics_token):
+            raise UnauthorizedError("Invalid or missing metrics token.")
+    elif settings.is_production:
+        raise NotFoundError("Not found.")  # open without a token only in development
     payload, content_type = metrics.render()
     return Response(content=payload, media_type=content_type)
 

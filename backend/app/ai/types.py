@@ -4,6 +4,14 @@ can both depend on them without importing each other."""
 from dataclasses import dataclass, field
 
 
+def catalog_text(title: str, description: str, metadata: dict) -> str:
+    """What the search models read about an item. The artist is included because songs
+    are remembered as "the one by ..."."""
+    artist = metadata.get("artist")
+    name = f"{title}. {artist}" if artist else title
+    return f"{name}. {description}".strip()
+
+
 @dataclass
 class Candidate:
     """One retrieved catalog item flowing through the search pipeline.
@@ -23,6 +31,3 @@ class Candidate:
     meaning_rank: int | None = None
     word_rank: int | None = None
     rerank_rank: int | None = None
-
-    def rerank_text(self) -> str:
-        return f"{self.title}. {self.description}".strip()

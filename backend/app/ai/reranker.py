@@ -6,7 +6,7 @@ Local model → free and deterministic."""
 from functools import lru_cache
 from threading import Lock
 
-from app.ai.types import Candidate
+from app.ai.types import Candidate, catalog_text
 from app.core.config import get_settings
 
 
@@ -22,7 +22,7 @@ class CrossEncoderReranker:
         """All candidates, best first."""
         if not candidates:
             return []
-        pairs = [(query, c.rerank_text()) for c in candidates]
+        pairs = [(query, catalog_text(c.title, c.description, c.metadata)) for c in candidates]
         with self._lock:
             scores = self._model.predict(pairs)
         for candidate, score in zip(candidates, scores, strict=True):

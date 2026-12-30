@@ -3,8 +3,8 @@ loading, normalization and adapter selection only."""
 
 import pytest
 
+from app.ai.types import catalog_text
 from app.domain.categories import CATEGORY_KEYS
-from app.ingest.base import NormalizedItem
 from app.ingest.fixture_adapter import FixtureAdapter
 from app.ingest.openlibrary import normalize
 from app.ingest.registry import get_adapter
@@ -21,26 +21,10 @@ def test_every_category_has_a_nonempty_fixture(key: str) -> None:
         assert isinstance(item.metadata, dict)
 
 
-def test_embedding_text_combines_title_and_description() -> None:
-    item = NormalizedItem(external_id="x", title="Title", description="A plot.")
-    assert item.embedding_text() == "Title. A plot."
-
-
-def test_embedding_text_folds_in_song_artist() -> None:
-    # Songs carry an artist so "<lyric> by <artist>" memories match; the artist lands
-    # in both the embedding and the keyword tsvector.
-    item = NormalizedItem(
-        external_id="s", title="Bohemian Rhapsody", description="An operatic rock epic.",
-        metadata={"artist": "Queen"},
-    )
-    assert item.embedding_text() == "Bohemian Rhapsody. Queen. An operatic rock epic."
-
-
-def test_embedding_text_without_artist_is_unchanged() -> None:
-    item = NormalizedItem(
-        external_id="m", title="Title", description="A plot.", metadata={"year": 1999}
-    )
-    assert item.embedding_text() == "Title. A plot."
+def test_the_search_models_read_the_artist_too() -> None:
+    assert catalog_text("Title", "A plot.", {"year": 1999}) == "Title. A plot."
+    song = catalog_text("Hallelujah", "A folk ballad.", {"artist": "Leonard Cohen"})
+    assert song == "Hallelujah. Leonard Cohen. A folk ballad."
 
 
 def test_fixture_source_forces_fixture_adapter() -> None:

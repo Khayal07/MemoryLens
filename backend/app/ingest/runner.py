@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.ai.embedder import get_embedder
+from app.ai.types import catalog_text
 from app.infra.db import SessionLocal
 from app.infra.models import Category, Item, ItemEmbedding
 from app.ingest.base import NormalizedItem
@@ -43,13 +44,14 @@ def _store(category_key: str, items: list[NormalizedItem]) -> int:
         return 0
 
     embedder = get_embedder()
-    vectors = embedder.embed_texts([i.embedding_text() for i in items])
+    texts = [catalog_text(i.title, i.description, i.metadata) for i in items]
+    vectors = embedder.embed_texts(texts)
 
     with SessionLocal() as db:
         category_id = _category_id(db, category_key)
-        for item, vector in zip(items, vectors, strict=True):
+        for item, text, vector in zip(items, texts, vectors, strict=True):
             item_id = _upsert_item(db, category_id, item)
-            _upsert_embedding(db, item_id, vector, item.embedding_text())
+            _upsert_embedding(db, item_id, vector, text)
         db.commit()
 
     log.info("ingest.done", category=category_key, count=len(items))

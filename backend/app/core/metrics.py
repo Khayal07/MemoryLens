@@ -13,6 +13,11 @@ LATENCY = Histogram(
     "HTTP request latency",
     ["method", "route"],
 )
+LLM_TOKENS = Counter(
+    "memorylens_llm_tokens_total",
+    "Tokens billed by the LLM provider",
+    ["model", "kind"],
+)
 
 
 def observe(method: str, route: str, status: int, seconds: float) -> None:

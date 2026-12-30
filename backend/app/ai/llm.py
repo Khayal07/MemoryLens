@@ -11,6 +11,7 @@ import httpx
 import structlog
 
 from app.core.config import get_settings
+from app.core.metrics import LLM_TOKENS
 
 log = structlog.get_logger()
 
@@ -118,7 +119,18 @@ class LLMClient:
                 )
                 resp.raise_for_status()
                 data = resp.json()
-            log.info("llm.completed", provider=provider.name, model=effective_model)
+            usage = data.get("usage") or {}
+            tokens_in = usage.get("prompt_tokens", 0)
+            tokens_out = usage.get("completion_tokens", 0)
+            LLM_TOKENS.labels(effective_model, "input").inc(tokens_in)
+            LLM_TOKENS.labels(effective_model, "output").inc(tokens_out)
+            log.info(
+                "llm.completed",
+                provider=provider.name,
+                model=effective_model,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+            )
             return data["choices"][0]["message"]["content"]
         except httpx.HTTPError as exc:
             raise LLMError(f"{provider.name} request failed: {exc}") from exc

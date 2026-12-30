@@ -46,7 +46,7 @@ the catalog at all, the page says so.
 |---|---|
 | API | Python 3.12, FastAPI, SQLAlchemy, Alembic |
 | Search | Postgres 16 with pgvector, full text, reciprocal rank fusion |
-| Local models | `bge-small-en-v1.5` for vectors, `ms-marco-MiniLM-L6-v2` for reranking |
+| Local models | `bge-small-en-v1.5` for vectors, `ms-marco-MiniLM-L6-v2` for reranking, with ONNX Runtime |
 | Language model | OpenAI `gpt-6-luna`, OpenRouter as fallback |
 | Cache and limits | Redis |
 | Frontend | React, TypeScript, Vite, plain CSS |
@@ -102,8 +102,8 @@ docker compose exec api python -m scripts.ingest --all
 docker compose exec api python -m scripts.backfill_song_covers
 ```
 
-Open http://localhost:5173 and create an account. The first search takes longer, because the
-local models are loaded then.
+The first build downloads the local models, 225 MB. Then open http://localhost:5173 and create
+an account. The first search takes longer, because the models are loaded then.
 
 Books and songs load without a key. Movies, TV, games and actors get a sample of 5 to 8 items
 each if their key is missing; TMDB and RAWG keys are free. With keys, up to 1000 titles per
@@ -134,6 +134,8 @@ version in the same folder, and Postgres keeps the password it was created with.
 | `REDIS_PASSWORD` | your own, also inside `REDIS_URL`: `redis://:<password>@redis:6379/0` |
 | `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
 | `TMDB_API_KEY`, `RAWG_API_KEY` | for the full catalog |
+
+The API needs one CPU and 512 MB of memory.
 
 The site is on port 8080 of the machine itself, not open to the network. Put a proxy with TLS in
 front of it, and tell `frontend/nginx.conf` about that proxy, as

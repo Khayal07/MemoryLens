@@ -35,6 +35,9 @@ The vectors were made without knowing the question. A cross-encoder
 (`ms-marco-MiniLM-L6-v2`) reads memory and catalog text together, which is slower and more
 exact. It orders the best 30 and passes on 12.
 
+Both local models run with ONNX Runtime on the CPU (`local_model.py`), one text at a time. On one
+CPU the 30 texts take 1.6 seconds this way, and 5.6 seconds and six times the memory as one batch.
+
 ## 4. Ask the model (`llm.py`, `llm_output.py`, `prompts/`)
 
 Three calls run in parallel:

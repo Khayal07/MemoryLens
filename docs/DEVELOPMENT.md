@@ -30,13 +30,16 @@ You need Python 3.12 and Node 24.
 
 ```bash
 cd backend
-python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # .venv/bin on macOS and Linux
+python -m venv .venv && .venv/Scripts/pip install -e ".[ai,dev]"   # .venv/bin on macOS and Linux
+.venv/Scripts/python scripts/fetch_models.py                      # 225 MB into backend/models
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/ruff check .
 
 cd ../frontend
 npm install && npm test && npm run build
 ```
+
+Without the model files, the tests that compare their numbers with the expected ones are skipped.
 
 Integration tests need a Postgres with pgvector and a database of their own: they empty it, so
 its name must end in `_test`. Without `TEST_DATABASE_URL` they are skipped:
@@ -54,6 +57,8 @@ No test calls a paid API.
 
 - Changing `.env` needs `docker compose up -d --force-recreate api`. A restart keeps the old
   values.
+- After a change of `backend/pyproject.toml` or `scripts/fetch_models.py`, run
+  `docker compose up -d --build api`.
 - The frontend container mounts `src`, `public` and `index.html`. After changing
   `package.json` or `vite.config.ts`, run `docker compose up -d --build frontend`.
 - Answers are cached for ten minutes. When testing prompts, change a word in the memory.

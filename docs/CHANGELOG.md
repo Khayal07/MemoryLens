@@ -88,3 +88,6 @@ The core product, built in eight phases.
   theme. The menus and switches are glass, with a lens that can be dragged. The fragment board,
   the star map with zoom and the confidence rings are gone.
 - **Tests**: integration tests against a real Postgres, and the first frontend tests.
+- **Local models**: ONNX Runtime instead of PyTorch, with the same weights and the same results.
+  The model files are part of the image. `EMBEDDING_MODEL` and `RERANKER_MODEL` are gone, their
+  versions are pinned in `backend/scripts/fetch_models.py`.

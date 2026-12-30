@@ -28,8 +28,8 @@ class LocalModel:
         )
 
     def run(self, text: str, second: str | None = None):
-        """The first output of the model, as a numpy array. One text at a time: a batch isn't
-        faster on a CPU and needs several times the memory."""
+        """The first output of the model, as a numpy array. One text at a time: on a small
+        server batches are slower and need several times the memory."""
         import numpy as np
 
         encoded = self._tokenizer.encode(text, second)

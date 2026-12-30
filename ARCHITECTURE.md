@@ -9,7 +9,7 @@
     │               infra       database, Redis, outside catalogs
     ├── Postgres 16 + pgvector  catalog, vectors, keyword index, users, searches
     ├── Redis                   answer cache and request limits
-    ├── local models            embeddings and reranker, on the CPU
+    ├── local models            embeddings and reranker, ONNX Runtime on the CPU
     └── OpenAI → OpenRouter     translation, song names, rating, naming, one question
 ```
 
@@ -40,6 +40,8 @@ before step 2. If the model doesn't answer, the search returns the local ranking
   a vector, so they can be saved and shared but can't show up as catalog matches.
 - **The database connection is given back while the model is thinking.** Calls take seconds,
   and a few slow searches would otherwise use up the pool.
+- **The local models are part of the image**, in pinned versions with checksums. Nothing is
+  downloaded when the app starts, and the vectors keep fitting the ones in the database.
 - **Limits survive a Redis failure.** Counters move to process memory, because an outage
   must not open the paid search or the login.
 - **Past answers are stored whole.** History and shared links show what was found then,

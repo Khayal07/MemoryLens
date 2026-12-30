@@ -28,9 +28,15 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      # Base + dev only (no torch): the unit tests don't load local models.
       - name: Install
-        run: pip install ".[dev]"
+        run: pip install ".[ai,dev]"
+      - name: Keep the local models between runs
+        uses: actions/cache@v4
+        with:
+          path: backend/models
+          key: models-${{ hashFiles('backend/scripts/fetch_models.py') }}
+      - name: Fetch the local models
+        run: python scripts/fetch_models.py
       - name: Ruff
         run: ruff check .
       - name: Pytest

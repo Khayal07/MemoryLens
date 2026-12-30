@@ -6,7 +6,6 @@ knowledge, and writes a follow-up question. If it is unavailable, the search sti
 answers from the catalog and marks the response as degraded."""
 
 from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
 
 import structlog
 from pydantic import BaseModel
@@ -26,6 +25,7 @@ from app.ai.llm_output import (
     SongGuess,
     parse_reply,
 )
+from app.ai.local_model import load_once
 from app.ai.matching import same_title, slug
 from app.ai.prompts import clarify, hyde, identify, reasoning, song_guess, translate
 from app.ai.reranker import CrossEncoderReranker
@@ -326,7 +326,7 @@ def _place_for(result: ResultItem, results: list[ResultItem]) -> int:
     return surer[-1] + 1 if surer else 0
 
 
-@lru_cache
+@load_once
 def get_pipeline() -> SearchPipeline:
     """The shared pipeline. The local models load on first use."""
     settings = get_settings()

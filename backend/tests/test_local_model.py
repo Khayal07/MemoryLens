@@ -2,11 +2,13 @@
 ones come from PyTorch and sentence-transformers, which the app used before."""
 
 import io
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from app.ai.local_model import cpu_limit
+from app.ai.local_model import cpu_limit, load_once
 from app.core.config import get_settings
 from scripts import fetch_models
 
@@ -83,6 +85,21 @@ def test_cpu_limit_of_a_container(tmp_path, cpu_max, cpus):
 
 def test_no_container_no_limit(tmp_path):
     assert cpu_limit(tmp_path / "missing") is None
+
+
+def test_simultaneous_first_searches_load_the_models_once():
+    loads = []
+
+    @load_once
+    def load():
+        loads.append(1)
+        time.sleep(0.05)
+        return object()
+
+    with ThreadPoolExecutor(8) as pool:
+        models = list(pool.map(lambda _: load(), range(8)))
+    assert len(loads) == 1
+    assert len(set(models)) == 1
 
 
 def test_a_changed_model_file_is_refused(tmp_path, monkeypatch):

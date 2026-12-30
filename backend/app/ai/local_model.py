@@ -1,11 +1,29 @@
 """Runs a local model with ONNX Runtime on the CPU. The files are downloaded while the image
 is built, see scripts/fetch_models.py."""
 
+from collections.abc import Callable
+from functools import lru_cache, wraps
 from pathlib import Path
+from threading import Lock
 
 from app.core.config import get_settings
 
 MAX_TOKENS = 512
+
+
+def load_once[T](load: Callable[[], T]) -> Callable[[], T]:
+    """Like lru_cache, but callers that arrive during the first call wait for its result.
+    Otherwise each of them would load the models again, and a small server has no room for a
+    second copy."""
+    lock = Lock()
+    cached = lru_cache(load)
+
+    @wraps(load)
+    def get() -> T:
+        with lock:
+            return cached()
+
+    return get
 
 
 class LocalModel:

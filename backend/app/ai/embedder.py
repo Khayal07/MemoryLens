@@ -1,9 +1,7 @@
 """Turns texts into vectors with the local bge model: free, and no call to another service.
 The model is loaded on first use, so the app starts fast and most tests don't need it."""
 
-from functools import lru_cache
-
-from app.ai.local_model import LocalModel
+from app.ai.local_model import LocalModel, load_once
 
 # bge models recommend this instruction prefix on the *query* side only.
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
@@ -25,6 +23,6 @@ class Embedder:
         return (vector / (vector @ vector) ** 0.5).tolist()
 
 
-@lru_cache
+@load_once
 def get_embedder() -> Embedder:
     return Embedder()

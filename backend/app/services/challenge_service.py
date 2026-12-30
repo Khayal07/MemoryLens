@@ -71,7 +71,7 @@ def _to_state(
     return ChallengeState(
         number=ch.id,
         date=ch.challenge_date.isoformat(),
-        category=ch.item.category.display_name,
+        category=ch.item.category.key,
         clues=clues[:revealed],
         clues_total=len(clues),
         guesses_used=guesses_used,

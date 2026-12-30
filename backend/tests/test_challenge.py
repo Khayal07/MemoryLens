@@ -93,6 +93,7 @@ def test_clue_topup_is_positional():
 
 def test_fresh_state_shows_one_clue_and_no_answer():
     s = _to_state(_challenge(), None)
+    assert s.category == "movies"
     assert s.clues == ["c1"]
     assert s.guesses_used == 0
     assert not s.finished

@@ -1,58 +1,65 @@
-"""Usage analytics: aggregate global stats over searches, results and feedback.
-Read-only; no per-user scoping (any signed-in user sees the same overview)."""
+"""Usage figures for one user. Queries are private, so nothing here spans accounts."""
 
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.infra.models import Category, ResultFeedback, Search, SearchResult
+from app.infra.models import Category, Item, ResultFeedback, Search, SearchResult
 from app.schemas.analytics import AnalyticsOverview, LabelCount
 
 
-def overview(db: Session) -> AnalyticsOverview:
-    total = db.execute(select(func.count(Search.id))).scalar_one()
+def overview(db: Session, user_id: int) -> AnalyticsOverview:
+    mine = Search.user_id == user_id
     week_ago = datetime.now(UTC) - timedelta(days=7)
-    last_7d = db.execute(
-        select(func.count(Search.id)).where(Search.created_at >= week_ago)
-    ).scalar_one()
+    total, last_7d = db.execute(
+        select(func.count(), func.count().filter(Search.created_at >= week_ago)).where(mine)
+    ).one()
 
-    avg_conf = db.execute(select(func.avg(SearchResult.confidence))).scalar_one() or 0.0
+    # Answers from outside the catalog are stored as "gpt:" items and don't count as grounded.
+    is_catalog = Item.external_id.notlike("gpt:%")
+    avg_confidence, grounded = db.execute(
+        select(
+            func.avg(SearchResult.confidence).filter(SearchResult.rank == 0),
+            func.count(SearchResult.search_id.distinct()).filter(
+                SearchResult.rank == 0, is_catalog
+            ),
+        )
+        .join(Search, Search.id == SearchResult.search_id)
+        .join(Item, Item.id == SearchResult.item_id)
+        .where(mine)
+    ).one()
 
-    # A search with ≥1 grounded result vs one that only produced a free-form answer.
-    grounded = db.execute(
-        select(func.count(func.distinct(SearchResult.search_id)))
-    ).scalar_one()
-
-    ups = db.execute(
-        select(func.count(ResultFeedback.id)).where(ResultFeedback.vote == 1)
-    ).scalar_one()
-    downs = db.execute(
-        select(func.count(ResultFeedback.id)).where(ResultFeedback.vote == -1)
-    ).scalar_one()
+    upvotes, downvotes = db.execute(
+        select(
+            func.count().filter(ResultFeedback.vote == 1),
+            func.count().filter(ResultFeedback.vote == -1),
+        ).where(ResultFeedback.user_id == user_id)
+    ).one()
 
     by_category = db.execute(
-        select(Category.key, func.count(Search.id))
+        select(Category.key, func.count())
         .join(Search, Search.category_id == Category.id)
+        .where(mine)
         .group_by(Category.key)
-        .order_by(func.count(Search.id).desc())
+        .order_by(func.count().desc(), Category.key)
     ).all()
-
     top_queries = db.execute(
-        select(Search.raw_query, func.count(Search.id))
+        select(Search.raw_query, func.count())
+        .where(mine)
         .group_by(Search.raw_query)
-        .order_by(func.count(Search.id).desc())
+        .order_by(func.count().desc(), func.max(Search.created_at).desc())
         .limit(8)
     ).all()
 
     return AnalyticsOverview(
         total_searches=total,
         searches_last_7d=last_7d,
-        avg_confidence=round(float(avg_conf), 1),
+        avg_confidence=round(avg_confidence or 0.0, 1),
         grounded_searches=grounded,
-        freeform_only_searches=max(0, total - grounded),
-        upvotes=ups,
-        downvotes=downs,
-        by_category=[LabelCount(label=k, count=c) for k, c in by_category],
-        top_queries=[LabelCount(label=q, count=c) for q, c in top_queries],
+        freeform_only_searches=total - grounded,
+        upvotes=upvotes,
+        downvotes=downvotes,
+        by_category=[LabelCount(label=key, count=n) for key, n in by_category],
+        top_queries=[LabelCount(label=query, count=n) for query, n in top_queries],
     )

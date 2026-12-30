@@ -1,4 +1,4 @@
-"""Analytics DTOs — a global usage overview for any signed-in user."""
+"""Usage figures of the signed-in user."""
 
 from pydantic import BaseModel, Field
 

@@ -2,19 +2,21 @@
 ones come from PyTorch and sentence-transformers, which the app used before."""
 
 import io
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from app.ai.local_model import cpu_limit, load_once
+from app.ai.local_model import LocalModel, cpu_limit, load_once
 from app.core.config import get_settings
 from scripts import fetch_models
 
 FILES = [Path(get_settings().model_dir) / name / "model.onnx" for name in fetch_models.MODELS]
 needs_models = pytest.mark.skipif(
-    not all(file.exists() for file in FILES), reason="run scripts/fetch_models.py first"
+    not all(file.exists() for file in FILES) and not os.environ.get("CI"),
+    reason="run scripts/fetch_models.py first",
 )
 LONG = "A lighthouse keeper finds a stranger on the beach. " * 80  # more than 512 tokens
 
@@ -77,14 +79,17 @@ def test_reranker_scores():
     ("cpu_max", "cpus"),
     [("100000 100000", 1), ("50000 100000", 1), ("250000 100000", 2), ("max 100000", None)],
 )
-def test_cpu_limit_of_a_container(tmp_path, cpu_max, cpus):
+def test_cpu_limit_of_a_container(tmp_path, monkeypatch, cpu_max, cpus):
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _: range(os.cpu_count()), raising=False)
     file = tmp_path / "cpu.max"
     file.write_text(cpu_max + "\n")
     assert cpu_limit(file) == cpus
 
 
-def test_no_container_no_limit(tmp_path):
-    assert cpu_limit(tmp_path / "missing") is None
+def test_a_container_tied_to_one_core(tmp_path, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _: {3}, raising=False)
+    assert cpu_limit(tmp_path / "missing") == 1
 
 
 def test_simultaneous_first_searches_load_the_models_once():
@@ -100,6 +105,12 @@ def test_simultaneous_first_searches_load_the_models_once():
         models = list(pool.map(lambda _: load(), range(8)))
     assert len(loads) == 1
     assert len(set(models)) == 1
+
+
+def test_a_missing_model_says_what_to_do(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "model_dir", str(tmp_path))
+    with pytest.raises(FileNotFoundError, match="fetch_models"):
+        LocalModel("embedder")
 
 
 def test_a_changed_model_file_is_refused(tmp_path, monkeypatch):

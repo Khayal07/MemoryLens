@@ -1,6 +1,7 @@
 """Runs a local model with ONNX Runtime on the CPU. The files are downloaded while the image
 is built, see scripts/fetch_models.py."""
 
+import os
 from collections.abc import Callable
 from functools import lru_cache, wraps
 from pathlib import Path
@@ -34,7 +35,9 @@ class LocalModel:
         import onnxruntime
         from tokenizers import Tokenizer
 
-        folder = Path(get_settings().model_dir) / name
+        folder = Path(get_settings().model_dir).resolve() / name
+        if not (folder / "model.onnx").exists():
+            raise FileNotFoundError(f"No model in {folder}. Run scripts/fetch_models.py first.")
         self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._tokenizer.enable_truncation(MAX_TOKENS)
         self._tokenizer.no_padding()
@@ -60,10 +63,17 @@ class LocalModel:
         return self._session.run(None, batch)[0][0]
 
 
-def cpu_limit(file: Path = Path("/sys/fs/cgroup/cpu.max")) -> int | None:
-    """The CPUs this container may use, which os.cpu_count() doesn't know."""
+def cpu_limit(quota_file: Path = Path("/sys/fs/cgroup/cpu.max")) -> int | None:
+    """The CPUs this process may use, if that is less than the machine has. Containers limit
+    them by time or to certain cores, and ONNX Runtime looks at neither."""
+    limits = []
     try:
-        quota, period = file.read_text().split()
-        return max(1, int(quota) // int(period))
+        quota, period = quota_file.read_text().split()
+        limits.append(max(1, int(quota) // int(period)))
     except (OSError, ValueError):  # not in a container, or "max": no limit
-        return None
+        pass
+    if hasattr(os, "sched_getaffinity"):  # only on Linux
+        cores = len(os.sched_getaffinity(0))
+        if cores < (os.cpu_count() or 1):
+            limits.append(cores)
+    return min(limits, default=None)

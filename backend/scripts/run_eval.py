@@ -64,12 +64,12 @@ def grounded_at_1(cases: list[dict]) -> float:
     return sum(1 for c in cases if c["rank"] == 1 and c["grounded"]) / len(cases)
 
 
-def missing_titles(cases: list[dict], catalog: dict[str, set[str]]) -> list[str]:
+def missing_titles(cases: list[dict], catalog: dict[str, list[str]]) -> list[str]:
     """Expected titles that have no catalog row. `catalog` maps category to title slugs."""
     return [
         f"{c['id']} {c['expected'][0]}"
         for c in cases
-        if not any(slug(e) in catalog.get(c["category"], set()) for e in c["expected"])
+        if not any(slug(e) in catalog.get(c["category"], []) for e in c["expected"])
     ]
 
 
@@ -88,7 +88,9 @@ def _retrieve(pipeline, db, category, query: str, args) -> list[str]:
     else:
         candidates = retriever.search_leg(db, category.id, keyword_query, args.leg, embed_text)
     if args.rerank:
-        candidates = pipeline.reranker.rerank(query, candidates, top_n=pipeline.rerank_top_n)
+        candidates = pipeline.reranker.rerank(
+            query, candidates, top_n=max(args.k, pipeline.rerank_top_n)
+        )
     return [c.title for c in candidates[: args.k]]
 
 
@@ -119,7 +121,8 @@ def _run_case(pipeline, categories: dict, case: dict, args) -> dict:
     }
 
 
-def _load_catalog() -> tuple[dict, dict[str, set[str]]]:
+def _load_catalog() -> tuple[dict, dict[str, list[str]]]:
+    """Categories by key, and the title slugs of every searchable item per category."""
     from sqlalchemy import select
 
     from app.infra.db import SessionLocal
@@ -132,9 +135,9 @@ def _load_catalog() -> tuple[dict, dict[str, set[str]]]:
             .join(Item, Item.category_id == Category.id)
             .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
         ).all()
-    titles: dict[str, set[str]] = {}
+    titles: dict[str, list[str]] = {}
     for key, title in rows:
-        titles.setdefault(key, set()).add(slug(title))
+        titles.setdefault(key, []).append(slug(title))
     return categories, titles
 
 
@@ -152,7 +155,8 @@ def _llm_usage() -> dict:
         for model, used in tokens.items()
         if model in PRICES
     )
-    return {"tokens": tokens, "usd": round(cost, 4)}
+    unpriced = sorted(set(tokens) - set(PRICES))
+    return {"tokens": tokens, "usd": round(cost, 4), "models_without_price": unpriced}
 
 
 def _metrics(cases: list[dict], k: int) -> dict:
@@ -192,6 +196,8 @@ def run(args) -> dict:
     with ThreadPoolExecutor(args.workers) as pool:
         results = list(pool.map(lambda c: _run_case(pipeline, categories, c, args), cases))
 
+    # Per category and difficulty, English only: a few Azerbaijani cases would skew them.
+    english = [c for c in results if c["lang"] == "en"]
     return {
         "label": args.label,
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -200,16 +206,19 @@ def run(args) -> dict:
             "mode": "full-pipeline" if args.full else "retrieval",
             "leg": args.leg,
             "rerank": args.rerank,
-            "hyde": pipeline.hyde_enabled,
-            "song_guess": args.song_guess or args.full,
+            # Which model calls shaped the search. Retrieval mode never translates, so its
+            # Azerbaijani scores show the English-only models on their own.
+            "translate": args.full and settings.translate_enabled,
+            "hyde": args.hyde or (args.full and settings.hyde_enabled),
+            "song_guess": args.song_guess or (args.full and settings.song_guess_enabled),
             "k": args.k,
             "catalog": {key: len(titles) for key, titles in sorted(catalog.items())},
             "settings": {name: getattr(settings, name) for name in SETTINGS_ECHO},
         },
         "metrics": _metrics(results, args.k),
-        "by_category": _group(results, "category", args.k),
-        "by_difficulty": _group(results, "difficulty", args.k),
         "by_language": _group(results, "lang", args.k),
+        "by_category": _group(english, "category", args.k),
+        "by_difficulty": _group(english, "difficulty", args.k),
         "llm": _llm_usage(),
         "seconds": round(time.time() - started, 1),
         "cases": results,
@@ -219,8 +228,10 @@ def run(args) -> dict:
 def _print_summary(summary: dict) -> None:
     print(f"\n=== {summary['label']} on {summary['config']['dataset']} ({summary['seconds']}s, "
           f"${summary['llm']['usd']}) ===")  # fmt: skip
+    if summary["llm"]["models_without_price"]:
+        print(f"  cost excludes {summary['llm']['models_without_price']}: no price listed")
     print("  " + "  ".join(f"{name} {value}" for name, value in summary["metrics"].items()))
-    for section in ("by_category", "by_difficulty", "by_language"):
+    for section in ("by_language", "by_category", "by_difficulty"):
         for name, group in summary[section].items():
             print(f"  {name:<8} r@1 {group['recall@1']:.3f}  mrr {group['mrr']:.3f}  "
                   f"grounded@1 {group['grounded@1']:.3f}  n={group['n']}")  # fmt: skip

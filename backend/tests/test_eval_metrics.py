@@ -79,5 +79,5 @@ def test_missing_titles_accepts_any_alias():
         {"id": "a", "category": "books", "expected": ["Metamorphosis", "Die Verwandlung"]},
         {"id": "b", "category": "tv", "expected": ["Dark"]},
     ]
-    catalog = {"books": {"die-verwandlung"}, "tv": {"dark-matter"}}
+    catalog = {"books": ["die-verwandlung"], "tv": ["dark-matter"]}
     assert missing_titles(cases, catalog) == ["b Dark"]

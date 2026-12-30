@@ -111,19 +111,8 @@ def upgrade() -> None:
         "categories",
         sa.column("key", sa.String),
         sa.column("display_name", sa.String),
-        sa.column("config_json", postgresql.JSONB),
     )
-    op.bulk_insert(
-        categories_tbl,
-        [
-            {
-                "key": c["key"],
-                "display_name": c["display_name"],
-                "config_json": c["config"],
-            }
-            for c in CATEGORIES
-        ],
-    )
+    op.bulk_insert(categories_tbl, CATEGORIES)
 
 
 def downgrade() -> None:

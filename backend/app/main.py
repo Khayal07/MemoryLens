@@ -7,7 +7,6 @@ from app.api.v1 import (
     admin,
     analytics,
     auth,
-    categories,
     challenge,
     collections,
     constellation,
@@ -61,7 +60,6 @@ app.add_exception_handler(HTTPException, http_exception_handler)
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 for module in (
     health,
-    categories,
     search,
     items,
     collections,

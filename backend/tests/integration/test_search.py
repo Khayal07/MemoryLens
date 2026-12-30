@@ -1,7 +1,7 @@
 """A search from the request to history, with the pipeline replaced by fixed answers."""
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.ai import outside
 from app.ai.evidence import add_evidence
@@ -157,6 +157,22 @@ def test_titles_are_found_only_among_searchable_items(db, movies, add_item):
     db.commit()
     assert retriever.find_by_title(db, movies.id, "dune").id == item_id
     assert db.get(Item, item_id).title == "Dune"
+
+
+# --- keyword search ----------------------------------------------------------------------
+
+
+def test_any_word_is_enough_and_ties_have_a_fixed_order(db, movies, add_item):
+    for n, title in enumerate(["Man at home", "Woman at sea", "Man on a train"], 1):
+        tsv = func.to_tsvector("english", title)
+        item_id = add_item(title, f"t:{n}")
+        db.add(ItemEmbedding(item_id=item_id, embedding=[1.0] + [0.0] * 383, search_tsv=tsv))
+    db.commit()
+    retriever = HybridRetriever.__new__(HybridRetriever)
+    retriever.top_keyword = 10
+    found = retriever._keyword_search(db, movies.id, "the man with an umbrella")
+    assert [item.title for item, _ in found] == ["Man at home", "Man on a train"]
+    assert retriever._keyword_search(db, movies.id, "' | & !!") == []
 
 
 # --- evidence ----------------------------------------------------------------------------

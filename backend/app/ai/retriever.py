@@ -144,7 +144,7 @@ class HybridRetriever:
                 Item.category_id == category_id,
                 ItemEmbedding.search_tsv.op("@@")(tsquery),
             )
-            .order_by(rank.desc())
+            .order_by(rank.desc(), Item.id)
             .limit(self.top_keyword)
         ).all()
         return [(item, float(r)) for item, r in rows]

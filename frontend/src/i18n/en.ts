@@ -65,6 +65,7 @@ export const en = {
   "search.speak": "Speak instead of typing",
   "search.stop": "Stop listening",
   "search.micBlocked": "The browser doesn't allow the microphone here.",
+  "search.micFailed": "Nothing was understood. Try again or type it.",
   "example.movies.1": "Twelve people arguing in one room over a verdict",
   "example.movies.2": "A man plants an idea inside a dream",
   "example.tv.1": "A chemistry teacher starts cooking drugs",
@@ -108,7 +109,7 @@ export const en = {
   "vote.question": "Is this the one?",
   "vote.yes": "Yes",
   "vote.no": "No",
-  "vote.thanks": "Noted. Votes change the order of later searches.",
+  "vote.thanks": "Noted. Votes change the order of results in later searches.",
 
   "save.save": "Save",
   "save.to": "Save to",
@@ -146,6 +147,7 @@ export const en = {
   "daily.go": "Guess",
   "daily.busy": "Checking",
   "daily.wrong": "Not it. Guesses left: {left}.",
+  "daily.stale": "The challenge has changed since you opened this page. This is the current one.",
   "daily.solved": "Solved on guess {used} of {limit}",
   "daily.failed": "Out of guesses. It was this one",
   "daily.next": "The next one comes at midnight UTC.",
@@ -174,6 +176,8 @@ export const en = {
   "missing.go": "Go to search",
 
   "error.title": "This didn't load",
+  "error.crashed": "There may be a new version of the site. Reload the page.",
+  "error.reload": "Reload",
   "error.offline": "Can't reach the server. Check your connection and try again.",
   "error.unavailable": "The server is busy. Try again in a moment.",
   "error.rate_limited": "Too many requests. Wait a minute and try again.",

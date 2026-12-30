@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
+import { useOnce } from "../lib/hooks";
 import type { Collection } from "../lib/types";
 import { ErrorNotice, useErrorText } from "./Notice";
 
@@ -31,9 +32,10 @@ export default function Save({ itemId }: { itemId: number }) {
     onSettled: refresh,
   });
 
+  const send = useOnce<void>(create.mutate);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (name.trim()) create.mutate();
+    if (name.trim()) send();
   }
 
   if (collections.isPending) return <p className="save soft">{t("loading")}</p>;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Key } from "../i18n/en";
 import { useI18n } from "../i18n/LanguageContext";
 import Icon from "./Icon";
 
@@ -20,12 +21,17 @@ declare global {
   }
 }
 
+interface Props {
+  text: string;
+  onText: (text: string) => void;
+  onProblem: (problem: Key | null) => void;
+}
+
 /** Adds what is said to the text. Stops by itself at a pause. Not every browser can. */
-export default function VoiceButton({ text, onText }: { text: string; onText: (text: string) => void }) {
+export default function VoiceButton({ text, onText, onProblem }: Props) {
   const { t, lang } = useI18n();
   const recognizer = useRef<Recognizer | null>(null);
   const [listening, setListening] = useState(false);
-  const [blocked, setBlocked] = useState(false);
   useEffect(() => () => recognizer.current?.stop(), []);
 
   const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
@@ -38,15 +44,19 @@ export default function VoiceButton({ text, onText }: { text: string; onText: (t
     speech.interimResults = true;
     speech.onresult = ({ results }) =>
       onText(before + Array.from(results, (result) => result[0].transcript).join(""));
-    speech.onerror = ({ error }) => setBlocked(error === "not-allowed");
+    speech.onerror = ({ error }) => {
+      if (error === "aborted") return;
+      const blocked = error === "not-allowed" || error === "service-not-allowed";
+      onProblem(blocked ? "search.micBlocked" : "search.micFailed");
+    };
     speech.onend = () => setListening(false);
     recognizer.current = speech;
     speech.start();
-    setBlocked(false);
+    onProblem(null);
     setListening(true);
   }
 
-  const name = t(blocked ? "search.micBlocked" : listening ? "search.stop" : "search.speak");
+  const name = t(listening ? "search.stop" : "search.speak");
   return (
     <button
       type="button"

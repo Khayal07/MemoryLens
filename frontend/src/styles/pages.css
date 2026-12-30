@@ -24,8 +24,10 @@ main > .inline {
   color: var(--soft);
 }
 .notice .link,
-.examples .link {
+.examples .link,
+.details .link {
   display: inline-block;
+  min-width: 44px;
   padding-block: 10px;
 }
 .memory {
@@ -153,6 +155,9 @@ main > .tagline {
 }
 .collection .poster {
   width: 112px;
+}
+.collection .blank {
+  padding-top: 44px; /* below the remove button */
 }
 .collection a {
   display: block;

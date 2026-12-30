@@ -1,8 +1,12 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { Key } from "../i18n/en";
 import { useI18n } from "../i18n/LanguageContext";
 import { CATEGORIES, type Category, type PendingSearch } from "../lib/types";
 import Choice from "./Choice";
 import VoiceButton from "./VoiceButton";
+
+/** The server accepts no more. */
+export const MAX_LENGTH = 1000;
 
 interface Props {
   text: string;
@@ -17,7 +21,7 @@ interface Props {
 
 export default function SearchForm({ text, onText, category, onCategory, busy, onSearch, error }: Props) {
   const { t } = useI18n();
-  const [tooShort, setTooShort] = useState(false);
+  const [problem, setProblem] = useState<Key | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -30,7 +34,7 @@ export default function SearchForm({ text, onText, category, onCategory, busy, o
     event.preventDefault();
     if (busy) return;
     const query = text.trim();
-    setTooShort(query.length < 3);
+    setProblem(query.length < 3 ? "search.short" : null);
     if (query.length >= 3) onSearch({ category, query });
   }
 
@@ -42,7 +46,7 @@ export default function SearchForm({ text, onText, category, onCategory, busy, o
           id="memory"
           ref={field}
           rows={1}
-          maxLength={1000}
+          maxLength={MAX_LENGTH}
           enterKeyHint="search"
           placeholder={t("search.placeholder")}
           value={text}
@@ -53,7 +57,7 @@ export default function SearchForm({ text, onText, category, onCategory, busy, o
             e.currentTarget.form?.requestSubmit();
           }}
         />
-        <VoiceButton text={text} onText={onText} />
+        <VoiceButton text={text} onText={onText} onProblem={setProblem} />
         <button className="go" aria-disabled={busy}>{t(busy ? "search.busy" : "search.go")}</button>
       </form>
       <Choice
@@ -63,7 +67,7 @@ export default function SearchForm({ text, onText, category, onCategory, busy, o
         value={category}
         onChange={onCategory}
       />
-      <p className="error" role="alert">{tooShort ? t("search.short") : error}</p>
+      <p className="error" role="alert">{problem ? t(problem) : error}</p>
     </>
   );
 }

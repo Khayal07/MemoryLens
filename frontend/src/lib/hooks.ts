@@ -16,9 +16,20 @@ export function useAnnounced(announce?: boolean) {
   return heading;
 }
 
+/** `mutate`, but a second click before the first is answered does nothing. `isPending` is
+ *  too late for that: it changes with the next drawing of the page. */
+export function useOnce<T>(mutate: (value: T, options: { onSettled: () => void }) => void) {
+  const running = useRef(false);
+  return (value: T) => {
+    if (running.current) return;
+    running.current = true;
+    mutate(value, { onSettled: () => (running.current = false) });
+  };
+}
+
 const KEYBOARD_MIN_HEIGHT = 140;
 const isTextField = (element: Element | null) =>
-  !!element?.matches("textarea, input:not([type=radio], [type=checkbox])");
+  !!element?.matches("textarea, input:not([type=radio], [type=checkbox], [readonly])");
 
 /** Marks the document while the on-screen keyboard is open. The tab bar hides then, and
  *  the field being typed in stays visible. */

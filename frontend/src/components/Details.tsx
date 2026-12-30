@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
 import { siteName, webUrl } from "../lib/links";
@@ -100,8 +100,17 @@ function Similar({ itemId }: { itemId: number }) {
 function Vote({ searchId, itemId }: { searchId: number; itemId: number }) {
   const { t } = useI18n();
   const errorText = useErrorText();
-  const vote = useMutation({ mutationFn: (value: 1 | -1) => api.feedback(searchId, itemId, value) });
-  const chosen = vote.isError ? null : vote.variables;
+  const mutationKey = ["vote", searchId, itemId];
+  const vote = useMutation({
+    mutationKey,
+    mutationFn: (value: 1 | -1) => api.feedback(searchId, itemId, value),
+    gcTime: Infinity, // so the vote is still marked when the details are opened again
+  });
+  const counted = useMutationState({
+    filters: { mutationKey, status: "success" },
+    select: ({ state }) => state.variables as 1 | -1,
+  }).at(-1);
+  const chosen = vote.isPending ? vote.variables : counted;
   return (
     <div className="vote" role="group" aria-label={t("vote.question")}>
       <span>{t("vote.question")}</span>

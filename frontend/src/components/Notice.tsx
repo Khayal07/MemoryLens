@@ -23,6 +23,11 @@ interface NoticeProps {
   children?: ReactNode;
 }
 
+export function Loading() {
+  const { t } = useI18n();
+  return <p className="soft loading" role="status">{t("loading")}</p>;
+}
+
 /** A whole screen or section with nothing to show, and what to do about it. */
 export function Notice({ title, as: Heading = "h2", announce, children }: NoticeProps) {
   return (
@@ -42,6 +47,17 @@ export function ErrorNotice({ error, retry }: { error: unknown; retry: () => voi
         <button className="link" onClick={retry}>{t("retry")}</button>
       </Notice>
     </div>
+  );
+}
+
+/** Something on the page failed, most likely because the app was updated since it was opened. */
+export function Crashed() {
+  const { t } = useI18n();
+  return (
+    <Notice title={t("error.title")} as="h1">
+      <p>{t("error.crashed")}</p>
+      <button className="link" onClick={() => window.location.reload()}>{t("error.reload")}</button>
+    </Notice>
   );
 }
 

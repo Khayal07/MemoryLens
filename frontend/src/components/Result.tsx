@@ -24,12 +24,12 @@ interface Props {
 export default function Result({ answer, own, announce }: Props) {
   const { t } = useI18n();
   const [shown, setShown] = useState(0);
-  const title = useAnnounced(announce);
+  const [chosen, setChosen] = useState(false);
   const others = answer.results.map((result, i) => ({ result, i })).filter(({ i }) => i !== shown);
 
   function show(i: number) {
     setShown(i);
-    title.current?.focus({ preventScroll: true });
+    setChosen(true);
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   }
@@ -41,7 +41,7 @@ export default function Result({ answer, own, announce }: Props) {
         answer={answer}
         result={answer.results[shown]}
         own={own}
-        heading={title}
+        announce={announce || chosen}
       />
       {others.length > 0 && (
         <section className="others">
@@ -62,14 +62,7 @@ export default function Result({ answer, own, announce }: Props) {
   );
 }
 
-interface MatchProps {
-  answer: SearchResponse;
-  result: ResultItem;
-  own?: boolean;
-  heading: React.Ref<HTMLHeadingElement>;
-}
-
-function Match({ answer, result, own, heading }: MatchProps) {
+function Match({ answer, result, own, announce }: Props & { result: ResultItem }) {
   const { t } = useI18n();
   const [open, setOpen] = useState<"save" | "details" | null>(null);
   const toggle = (panel: "save" | "details") => setOpen(open === panel ? null : panel);
@@ -92,7 +85,7 @@ function Match({ answer, result, own, heading }: MatchProps) {
     <article className={`best ${image.shape}`} style={image.style}>
       {image.shape !== "none" && <div className="image">{image.element}</div>}
       <div className="title">
-        <h1 ref={heading} tabIndex={-1}>{result.title}</h1>
+        <h1 ref={useAnnounced(announce)} tabIndex={-1}>{result.title}</h1>
         {about && <p className="soft">{about}</p>}
       </div>
       <div className="match">

@@ -1,9 +1,11 @@
 /** Addresses come from outside catalogs. Anything but a web address is dropped, so a
- *  "javascript:" one can never become a link. */
+ *  "javascript:" one can never become a link. So is a bare home page, which says nothing
+ *  about the title. */
 export function webUrl(url: string | null): URL | null {
   try {
     const parsed = new URL(url ?? "");
-    return ["https:", "http:"].includes(parsed.protocol) ? parsed : null;
+    const isWeb = ["https:", "http:"].includes(parsed.protocol);
+    return isWeb && parsed.pathname + parsed.search !== "/" ? parsed : null;
   } catch {
     return null;
   }

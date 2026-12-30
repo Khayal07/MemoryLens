@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { largeImage, siteName, webUrl } from "../src/lib/links";
 
-test.each(["javascript:alert(1)", "data:text/html,x", "/relative", "", null])(
+test.each(["javascript:alert(1)", "data:text/html,x", "https://example.com/", "/relative", "", null])(
   "%s never becomes a link",
   (url) => {
     expect(webUrl(url)).toBeNull();

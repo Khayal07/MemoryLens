@@ -3,19 +3,20 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import limit_by_user
 from app.infra.db import get_db
 from app.infra.models import User
 from app.schemas.challenge import ChallengeState, GuessRequest
 from app.services import challenge_service
 
 router = APIRouter()
+player = limit_by_user("challenge", limit=30)
 
 
 @router.get("/challenge/today", response_model=ChallengeState)
 def today(
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(player),
 ) -> ChallengeState:
     return challenge_service.get_state(db, user.id)
 
@@ -24,6 +25,6 @@ def today(
 def guess(
     payload: GuessRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(player),
 ) -> ChallengeState:
     return challenge_service.submit_guess(db, user.id, payload.guess)

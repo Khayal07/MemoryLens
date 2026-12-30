@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime
 
 import structlog
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.ai.llm import LLMError
@@ -40,13 +41,7 @@ def submit_guess(db: Session, user_id: int, guess: str, llm=None) -> ChallengeSt
     if not guess:
         raise ValidationError("Guess cannot be empty.")
     ch = _get_or_create_today(db, llm)
-    attempt = _get_attempt(db, user_id, ch.id)
-    if attempt is None:
-        # Explicit zeros: column defaults only apply at INSERT, not at construction.
-        attempt = ChallengeAttempt(
-            user_id=user_id, challenge_id=ch.id, guesses_used=0, solved=False
-        )
-        db.add(attempt)
+    attempt = _lock_attempt(db, user_id, ch.id)
     if attempt.solved or attempt.guesses_used >= GUESS_LIMIT:
         raise ValidationError("Today's challenge is already finished.")
 
@@ -106,21 +101,47 @@ def _get_attempt(db: Session, user_id: int, challenge_id: int) -> ChallengeAttem
     ).scalar_one_or_none()
 
 
+def _lock_attempt(db: Session, user_id: int, challenge_id: int) -> ChallengeAttempt:
+    """The player's attempt row, locked until commit. Without the lock, guesses sent in
+    parallel would all read the same count and get past the limit."""
+    db.execute(
+        insert(ChallengeAttempt)
+        .values(user_id=user_id, challenge_id=challenge_id, guesses_used=0, solved=False)
+        .on_conflict_do_nothing(constraint="uq_attempt_user_challenge")
+    )
+    return db.execute(
+        select(ChallengeAttempt)
+        .where(
+            ChallengeAttempt.user_id == user_id,
+            ChallengeAttempt.challenge_id == challenge_id,
+        )
+        .with_for_update()
+    ).scalar_one()
+
+
 # --- challenge creation -------------------------------------------------------
 
 
 def _get_or_create_today(db: Session, llm=None) -> DailyChallenge:
     today = datetime.now(UTC).date()
-    ch = db.execute(
-        select(DailyChallenge).where(DailyChallenge.challenge_date == today)
-    ).scalar_one_or_none()
+    stored = select(DailyChallenge).where(DailyChallenge.challenge_date == today)
+    ch = db.execute(stored).scalar_one_or_none()
     if ch is not None:
         return ch
     item = _pick_item(db, today)
-    ch = DailyChallenge(challenge_date=today, item_id=item.id, clues=_clues_for(item, llm))
-    db.add(ch)
+    # The row is stored with plain clues first. Only the request that created it pays for
+    # written ones, however many players open the page at the same moment.
+    created = db.execute(
+        insert(DailyChallenge)
+        .values(challenge_date=today, item_id=item.id, clues=_fallback_clues(item))
+        .on_conflict_do_nothing(index_elements=["challenge_date"])
+        .returning(DailyChallenge.id)
+    ).scalar_one_or_none()
     db.commit()
-    db.refresh(ch)
+    ch = db.execute(stored).scalar_one()
+    if created is not None:
+        ch.clues = _clues_for(item, llm)
+        db.commit()
     return ch
 
 

@@ -215,10 +215,12 @@ def _fallback_clues(item: Item) -> list[str]:
     split into progressively longer reveals."""
     masked = _mask_title(item.description or "", item.title).strip()
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", masked) if s.strip()]
-    first = sentences[0] if sentences else "Its description is a mystery even to us."
+    first = sentences[0] if sentences else "The catalog has no description of it."
+    year = (item.item_metadata or {}).get("year")
+    words = len(item.title.split())
     rest = " ".join(sentences[1:3]) or first
     return [
-        f"Today's secret hides in the {item.category.display_name} shelf of the catalog.",
+        f"It came out in {year}." if year else f"The name has {words} word{'s' * (words > 1)}.",
         first[:160],
         rest[:220],
     ]

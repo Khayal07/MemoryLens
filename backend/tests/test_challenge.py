@@ -17,7 +17,9 @@ def _category(display="Movies"):
     return SimpleNamespace(id=1, key="movies", display_name=display)
 
 
-def _item(title="The Blair Witch Project", description="Students film a legend in the woods."):
+def _item(
+    title="The Blair Witch Project", description="Students film a legend in the woods.", **metadata
+):
     return SimpleNamespace(
         id=7,
         category_id=1,
@@ -25,6 +27,7 @@ def _item(title="The Blair Witch Project", description="Students film a legend i
         description=description,
         image_url="http://img/x.jpg",
         source_url="http://src/x",
+        item_metadata=metadata,
         category=_category(),
     )
 
@@ -71,11 +74,13 @@ def test_fallback_clues_never_leak_and_fill_three():
     clues = _fallback_clues(_item(description="The Blair Witch Project scares students."))
     assert len(clues) == 3
     assert all(not _leaks_title(c, "The Blair Witch Project") for c in clues)
+    assert clues[0] == "The name has 4 words."
+    assert _fallback_clues(_item(year="1999"))[0] == "It came out in 1999."
 
 
 def test_clue_topup_is_positional():
     """When the LLM supplied 2 good clues, slot 3 gets the MOST revealing fallback
-    (masked description), not the generic 'catalog shelf' opener."""
+    (masked description), not the opener."""
     from app.services.challenge_service import _clues_for
 
     class TwoClueLLM:
@@ -84,7 +89,7 @@ def test_clue_topup_is_positional():
 
     clues = _clues_for(_item(), llm=TwoClueLLM())
     assert clues[:2] == ["cryptic one", "concrete two"]
-    assert "shelf of the catalog" not in clues[2]  # positional, most-revealing fallback
+    assert "came out" not in clues[2] and "The name has" not in clues[2]
     assert not _leaks_title(clues[2], "The Blair Witch Project")
 
 

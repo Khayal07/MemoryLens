@@ -7,7 +7,7 @@
 #
 # Usage:
 #   cp .env.example .env.prod   # then fill in STRONG secrets (see README "Deploy it")
-#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#   docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod up -d --build
 #
 # Put a TLS-terminating reverse proxy (nginx/Caddy/Traefik) in front of the frontend
 # service and only expose that. ENV=production makes the API require a real JWT_SECRET,
@@ -60,7 +60,7 @@ services:
     depends_on:
       - api
     ports:
-      - "8080:8080"   # front this with your TLS reverse proxy
+      - "127.0.0.1:8080:8080"   # only for the TLS proxy on this machine
     restart: unless-stopped
 
 volumes:

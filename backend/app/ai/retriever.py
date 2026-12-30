@@ -32,6 +32,18 @@ def find_similar(db: Session, item_id: int, k: int = 6) -> list[Item]:
     return list(rows)
 
 
+def _to_candidate(item: Item, score: float) -> Candidate:
+    return Candidate(
+        item_id=item.id,
+        title=item.title,
+        description=item.description or "",
+        image_url=item.image_url,
+        source_url=item.source_url,
+        metadata=item.item_metadata,
+        retrieval_score=score,
+    )
+
+
 class HybridRetriever:
     def __init__(self, top_vector: int = 50, top_keyword: int = 50) -> None:
         self.embedder = get_embedder()
@@ -60,21 +72,19 @@ class HybridRetriever:
             weights=self.weights,
         )
 
-        candidates: list[Candidate] = []
-        for item_id, score in fused[:k]:
-            item = row_map[item_id]
-            candidates.append(
-                Candidate(
-                    item_id=item.id,
-                    title=item.title,
-                    description=item.description or "",
-                    image_url=item.image_url,
-                    source_url=item.source_url,
-                    metadata=item.item_metadata,
-                    retrieval_score=score,
-                )
+        return [_to_candidate(row_map[item_id], score) for item_id, score in fused[:k]]
+
+    def search_leg(
+        self, db: Session, category_id: int, query: str, leg: str, embed_text: str | None = None
+    ) -> list[Candidate]:
+        """One leg on its own, for ablations."""
+        if leg == "vector":
+            hits = self._vector_search(
+                db, category_id, self.embedder.embed_query(embed_text or query)
             )
-        return candidates
+        else:
+            hits = self._keyword_search(db, category_id, query)
+        return [_to_candidate(item, score) for item, score in hits]
 
     def _vector_search(
         self, db: Session, category_id: int, query_vec: list[float]

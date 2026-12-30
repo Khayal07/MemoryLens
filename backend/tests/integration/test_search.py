@@ -190,9 +190,9 @@ class WordEmbedder:
         return self.embed_texts([memory])[0]
 
 
-def _evidence(db, memory, description, english=None):
+def _evidence(db, memory, description):
     result = ResultItem(item_id=1, title="Finding Nemo", description=description, confidence=50)
-    add_evidence(db, WordEmbedder(), memory, english or memory, [result])
+    add_evidence(db, WordEmbedder(), memory, [result])
     return result.evidence
 
 
@@ -206,13 +206,6 @@ def test_each_part_is_paired_with_the_closest_sentence(db):
     assert second.closeness == 0.5
     # As the keyword search sees it: "his" and "the" don't count.
     assert [(w.said, w.found) for w in second.shared] == [("father", "father"), ("ocean", "ocean")]
-
-
-def test_a_translated_memory_is_shown_in_the_users_words(db):
-    pairs = _evidence(
-        db, "balıq oğurlanır, atası okeanı keçir", NEMO, "a fish is taken, his father crosses it"
-    )
-    assert [p.said for p in pairs] == ["balıq oğurlanır", "atası okeanı keçir"]
 
 
 def test_no_text_means_no_evidence(db):

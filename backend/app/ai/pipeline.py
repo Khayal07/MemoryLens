@@ -74,7 +74,7 @@ class SearchPipeline:
         results = self._grounded_results(memory, candidates, reasoned, language)[:max_results]
         results = self._add_named(db, category, memory, results, named, language)[:max_results]
         from_catalog = [r for r in results if r.metadata.get("source") != outside.SOURCE]
-        add_evidence(db, self.retriever.embedder, memory, english, from_catalog)
+        add_evidence(db, self.retriever.embedder, english, from_catalog)
         return SearchResponse(
             query=query,
             category=category_key,

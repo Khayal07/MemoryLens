@@ -18,7 +18,6 @@ from app.ai.evidence import split_memory
             "a man wakes up as an insect and his family hides him",
             ["a man wakes up as an insect", "and his family hides him"],
         ),
-        ("gəmi buzlağa çırpılır və hamı batır", ["gəmi buzlağa çırpılır", "və hamı batır"]),
         ("a ship that sinks", ["a ship that sinks"]),
         ("...", ["..."]),
     ],

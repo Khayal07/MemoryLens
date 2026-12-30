@@ -330,12 +330,15 @@ def test_only_songs_are_guessed():
     assert llm.count("song") == 0
 
 
-def test_azerbaijani_is_searched_in_english_and_answered_from_the_original():
+def test_azerbaijani_is_searched_in_english_and_answered_from_the_original(monkeypatch):
+    explained = []
+    monkeypatch.setattr(pipeline, "add_evidence", lambda *args: explained.append(args[2]))
     llm, retriever = FakeLLM(translate="a ship sinks", reason=rated((1, 0.9))), FakeRetriever(
         [candidate()]
     )
     search(llm, memory="gəmi batır", retriever=retriever, translate_enabled=True)
     assert retriever.searches == [("a ship sinks", "a ship sinks")]
+    assert explained == ["a ship sinks"]
     assert "gəmi batır" in next(user for kind, user, _ in llm.calls if kind == "reason")
 
 

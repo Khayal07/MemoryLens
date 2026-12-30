@@ -14,9 +14,9 @@ from app.ai.sentences import split_sentences
 from app.schemas.search import Evidence, ResultItem, SharedWord
 
 MAX_PARTS = 4
-MIN_CHARS = 12  # characters, because Azerbaijani says more with fewer words
+MIN_CHARS = 12
 _BREAK = re.compile(
-    r"[,;.!?]+\s+|\s+(?=(?:while|but|because|until|then|where|when|who|və|amma|sonra|çünki)\b)"
+    r"[,;.!?]+\s+|\s+(?=(?:while|but|because|until|then|where|when|who)\b)"
     r"|\s+(?=and (?:he|she|they|it|his|her|their|the|a|an|one)\b)"
 )
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?")
@@ -39,13 +39,11 @@ def split_memory(memory: str) -> list[str]:
 
 
 def add_evidence(
-    db: Session, embedder: Embedder, memory: str, english: str, results: list[ResultItem]
+    db: Session, embedder: Embedder, searched: str, results: list[ResultItem]
 ) -> None:
-    """Fill `evidence` of each result. `english` is what was searched for; the parts are
-    shown in the user's own words if the translation splits the same way."""
-    parts = split_memory(english)
-    own_words = split_memory(memory)
-    said = own_words if len(own_words) == len(parts) else parts
+    """Fill `evidence` of each result. `searched` is the memory in English: a translated one
+    is shown in English too, as its parts can't be mapped back to the original reliably."""
+    parts = split_memory(searched)
     sentences = {r.item_id: split_sentences(r.description) for r in results}
     flat = [sentence for r in results for sentence in sentences[r.item_id]]
     if not flat:
@@ -54,11 +52,11 @@ def add_evidence(
     part_vectors = [embedder.embed_query(part) for part in parts]
     vectors = dict(zip(flat, embedder.embed_texts(flat), strict=True))
     for result in results:
-        for shown, vector in zip(said, part_vectors, strict=True):
+        for part, vector in zip(parts, part_vectors, strict=True):
             if sentences[result.item_id]:
                 best = max(sentences[result.item_id], key=lambda s: _dot(vector, vectors[s]))
                 closeness = round(max(0.0, min(1.0, _dot(vector, vectors[best]))), 2)
-                result.evidence.append(Evidence(said=shown, found=best, closeness=closeness))
+                result.evidence.append(Evidence(said=part, found=best, closeness=closeness))
 
     pairs = [pair for result in results for pair in result.evidence]
     stems = _stems(db, {word for p in pairs for word in _words(p.said) + _words(p.found)})

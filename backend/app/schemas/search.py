@@ -25,7 +25,8 @@ class SharedWord(BaseModel):
 
 
 class Evidence(BaseModel):
-    """One part of the memory and the closest sentence of the catalog text."""
+    """One part of the memory, in English if it was translated for the search, and the
+    closest sentence of the catalog text."""
 
     said: str
     found: str

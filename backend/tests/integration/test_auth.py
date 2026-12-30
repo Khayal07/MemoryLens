@@ -1,5 +1,6 @@
 """Sessions and login limits."""
 
+from app.core import rate_limit
 from app.core.security import create_access_token, create_refresh_token
 
 PASSWORD = "long-enough-1"
@@ -17,12 +18,19 @@ def test_wrong_password_and_unknown_email_look_the_same(client, sign_up):
     assert wrong.json() == unknown.json()
 
 
-def test_guessing_one_account_is_limited_from_any_address(client, sign_up, monkeypatch):
+def test_guessing_is_limited_without_locking_the_owner_out(client, sign_up, monkeypatch):
     sign_up("alice@example.com")
-    addresses = iter(range(1000))
-    monkeypatch.setattr("app.api.deps.client_ip", lambda _request: f"10.0.0.{next(addresses)}")
     codes = [_login(client, "alice@example.com", f"guess-{n}").status_code for n in range(21)]
     assert codes == [401] * 20 + [429]
+    monkeypatch.setattr("app.api.v1.auth.client_ip", lambda _request: "the owner's address")
+    assert _login(client, "alice@example.com", PASSWORD).status_code == 200
+
+
+def test_guessing_from_many_addresses_is_limited_too(client, sign_up):
+    sign_up("alice@example.com")
+    for _ in range(100):  # as if they came from 100 addresses
+        rate_limit.hit("rl:login:alice@example.com", limit=100, window_seconds=900)
+    assert _login(client, "Alice@example.com", PASSWORD).status_code == 429
 
 
 def test_page_loads_do_not_use_up_the_login_limit(client, sign_up):

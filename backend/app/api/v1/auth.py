@@ -1,9 +1,10 @@
 """Auth routes: register, login, refresh, me."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, limit_by_ip, user_from_token
+from app.core.rate_limit import client_ip
 from app.core.security import create_access_token, create_refresh_token
 from app.infra.db import get_db
 from app.infra.models import User
@@ -17,8 +18,10 @@ from app.schemas.auth import (
 from app.services import auth_service
 
 router = APIRouter()
-# Only for the password endpoints. /me and /refresh run on every page load.
-password_limit = Depends(limit_by_ip("auth", limit=20))
+# Checking a password is slow on purpose, so the two endpoints that do it are limited.
+# Not too tightly: a network or a proxy can put many people behind one address.
+password_limit = Depends(limit_by_ip("auth", limit=60))
+register_limit = Depends(limit_by_ip("register", limit=20, window_seconds=3600))
 
 
 def _tokens(user_id: int) -> TokenResponse:
@@ -29,7 +32,10 @@ def _tokens(user_id: int) -> TokenResponse:
 
 
 @router.post(
-    "/register", response_model=TokenResponse, status_code=201, dependencies=[password_limit]
+    "/register",
+    response_model=TokenResponse,
+    status_code=201,
+    dependencies=[password_limit, register_limit],
 )
 def register(body: RegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
     user = auth_service.register(db, body.email, body.password)
@@ -37,8 +43,8 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)) -> TokenRespo
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[password_limit])
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    user = auth_service.authenticate(db, body.email, body.password)
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    user = auth_service.authenticate(db, body.email, body.password, client_ip(request))
     return _tokens(user.id)
 
 

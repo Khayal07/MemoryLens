@@ -25,10 +25,12 @@ def register(db: Session, email: str, password: str) -> User:
     return user
 
 
-def authenticate(db: Session, email: str, password: str) -> User:
+def authenticate(db: Session, email: str, password: str, address: str) -> User:
     email = email.strip().lower()
-    # Per account, because one attacker can use many addresses.
-    hit(f"rl:login:{email}", limit=20, window_seconds=900)
+    # Per address, so a stranger can't lock the owner out by guessing. The higher limit
+    # for the account as a whole is for an attacker with many addresses.
+    hit(f"rl:login:{email}:{address}", limit=20, window_seconds=900)
+    hit(f"rl:login:{email}", limit=100, window_seconds=900)
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     password_ok = verify_password(user.password_hash if user else _DUMMY_HASH, password)
     if user is None or not password_ok:

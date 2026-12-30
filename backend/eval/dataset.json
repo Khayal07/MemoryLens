@@ -31,7 +31,7 @@
 
     {"id": "boo-01", "category": "books", "difficulty": "easy", "query": "an orphan boy discovers he is a famous wizard and gets a letter inviting him to a school of magic", "expected": ["Harry Potter and the Philosopher's Stone", "Harry Potter (series) 1-7"]},
     {"id": "boo-02", "category": "books", "difficulty": "easy", "query": "farm animals overthrow the farmer and the pigs slowly become the new tyrants", "expected": ["Animal Farm"]},
-    {"id": "boo-03", "category": "books", "difficulty": "medium", "query": "a travelling salesman wakes up one morning transformed into a giant insect", "expected": ["Metamorphosis"]},
+    {"id": "boo-03", "category": "books", "difficulty": "medium", "query": "a travelling salesman wakes up one morning transformed into a giant insect", "expected": ["Metamorphosis", "Die Verwandlung"]},
     {"id": "boo-04", "category": "books", "difficulty": "medium", "query": "a small-town lawyer defends a black man falsely accused in the racist american south, narrated by his young daughter", "expected": ["To Kill a Mockingbird"]},
     {"id": "boo-05", "category": "books", "difficulty": "medium", "query": "a homebody creature is dragged by dwarves on a quest to steal treasure back from a dragon", "expected": ["The Hobbit", "Novels (Hobbit / Lord of the Rings)"]},
     {"id": "boo-06", "category": "books", "difficulty": "hard", "query": "a desert planet with giant sandworms and a spice that lets people see the future", "expected": ["Dune"]},

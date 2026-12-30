@@ -1,17 +1,19 @@
-"""Live TMDB adapter covering movies, TV and actors (one API, three categories).
-Used when TMDB_API_KEY is set; otherwise the runner falls back to fixtures.
-Raw responses should be cached in a real ingest run — kept simple here."""
+"""Movies, TV and actors from TMDB. Used when TMDB_API_KEY is set; otherwise the runner
+falls back to fixtures."""
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
+from app.ai.sentences import shorten
 from app.core.config import get_settings
 from app.infra.omdb import fetch_poster
 from app.ingest.base import NormalizedItem
 
 TMDB_BASE = "https://api.themoviedb.org/3"
 IMG_BASE = "https://image.tmdb.org/t/p/w500"
+MAX_ROLES = 6
 
 # Movies and TV are ranked by all-time vote count: "popular" changes daily, so classics
 # drop out of the catalog between ingests. People have no vote count.
@@ -60,14 +62,39 @@ class TMDBAdapter:
                 results = resp.json().get("results", [])
                 if not results:
                     break
+                results = results[: limit - fetched]
+                if self.category_key == "actors":
+                    results = self._with_credits(client, results)
                 for row in results:
-                    if fetched >= limit:
-                        break
                     item = self._normalize(row)
                     if item:
                         yield item
                         fetched += 1
                 page += 1
+
+    def _with_credits(self, client: httpx.Client, people: list[dict]) -> list[dict]:
+        """The list only names three titles per person. The roles are on their own page."""
+
+        details = self._details(client, [person["id"] for person in people])
+        return [{**person, **more} for person, more in zip(people, details, strict=True)]
+
+    def _details(self, client: httpx.Client, ids: list) -> list[dict]:
+        def get(tmdb_id) -> dict:
+            params = {"api_key": self._key, "append_to_response": "combined_credits"}
+            resp = client.get(f"{TMDB_BASE}/{_route(self.category_key)}/{tmdb_id}", params=params)
+            if resp.status_code == 404:
+                return {}  # removed from TMDB; the catalog keeps what it has
+            resp.raise_for_status()
+            return resp.json()
+
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(get, ids))
+
+    def refresh(self, external_ids: list[str]) -> Iterable[NormalizedItem]:
+        ids = [external_id.removeprefix("tmdb:") for external_id in external_ids]
+        with httpx.Client(timeout=20.0) as client:
+            rows = self._details(client, ids)
+        yield from filter(None, map(self._normalize, rows))
 
     def _normalize(self, row: dict) -> NormalizedItem | None:
         title = row.get(self._cfg["title"])
@@ -75,7 +102,7 @@ class TMDBAdapter:
             return None
         if self.category_key == "actors":
             known = [k.get("title") or k.get("name") for k in row.get("known_for", [])]
-            description = f"Known for: {', '.join(filter(None, known))}." if known else ""
+            description = describe_actor(row) or f"Known for: {', '.join(filter(None, known))}."
             poster = row.get("profile_path")
             metadata = {"known_for": [k for k in known if k]}
         else:
@@ -100,6 +127,27 @@ class TMDBAdapter:
             source_url=f"https://www.themoviedb.org/{_route(self.category_key)}/{row['id']}",
             metadata=metadata,
         )
+
+
+def describe_actor(person: dict) -> str:
+    """People remember an actor by a role: "the one who played Neo". So the text names the
+    best known characters, each with the first sentence about that title."""
+    roles, characters = [], set()
+    credits = person.get("combined_credits", {}).get("cast", [])
+    for credit in sorted(credits, key=lambda c: c.get("vote_count") or 0, reverse=True):
+        character = (credit.get("character") or "").split(" / ")[0].strip()
+        minor = credit.get("order", 0) > 15 or credit.get("episode_count", 99) < 5
+        if not character or minor or character in characters or "Self" in character:
+            continue
+        characters.add(character)
+        year = (credit.get("release_date") or credit.get("first_air_date") or "")[:4]
+        title = credit.get("title") or credit.get("name")
+        plot = shorten(credit.get("overview") or "", 220) if credit.get("overview") else ""
+        roles.append(f"{character} in {title} ({year}). {plot}".strip())
+        if len(roles) == MAX_ROLES:
+            break
+    biography = person.get("biography")
+    return " ".join([*([shorten(biography, 200)] if biography else []), *roles])
 
 
 def _route(category_key: str) -> str:

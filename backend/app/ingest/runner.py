@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.ai.embedder import get_embedder
 from app.infra.db import SessionLocal
 from app.infra.models import Category, Item, ItemEmbedding
+from app.ingest.base import NormalizedItem
 from app.ingest.registry import get_adapter
 
 log = structlog.get_logger()
@@ -20,7 +21,23 @@ log = structlog.get_logger()
 def ingest_category(category_key: str, source: str = "auto", limit: int = 1000) -> int:
     """Ingest one category. Returns the number of items upserted."""
     adapter = get_adapter(category_key, source)
-    items = list(adapter.fetch(limit))
+    return _store(category_key, list(adapter.fetch(limit)))
+
+
+def refresh_category(category_key: str) -> int:
+    """Fetch the items that are already in the catalog again. Adds nothing new."""
+    with SessionLocal() as db:
+        external_ids = db.execute(
+            select(Item.external_id)
+            .join(Category, Category.id == Item.category_id)
+            .where(Category.key == category_key, Item.external_id.regexp_match("^(tmdb|ol):"))
+            .order_by(Item.id)
+        ).scalars()
+        adapter = get_adapter(category_key, "live")
+        return _store(category_key, list(adapter.refresh(list(external_ids))))
+
+
+def _store(category_key: str, items: list[NormalizedItem]) -> int:
     if not items:
         log.warning("ingest.no_items", category=category_key)
         return 0
@@ -35,7 +52,7 @@ def ingest_category(category_key: str, source: str = "auto", limit: int = 1000) 
             _upsert_embedding(db, item_id, vector, item.embedding_text())
         db.commit()
 
-    log.info("ingest.done", category=category_key, count=len(items), source=source)
+    log.info("ingest.done", category=category_key, count=len(items))
     return len(items)
 
 

@@ -17,6 +17,12 @@ def looks_english(text: str) -> bool:
     return any(word in _ENGLISH for word in _WORD.findall(text.lower()))
 
 
+def is_english_text(text: str) -> bool:
+    """For whole paragraphs, where a stray English word proves nothing."""
+    words = _WORD.findall(text.lower())
+    return bool(words) and sum(w in _ENGLISH for w in words) > 0.12 * len(words)
+
+
 def needs_translation(memory: str) -> bool:
     """The local models only know English. Azerbaijani is often typed without its special
     letters, so plain ASCII alone doesn't make a memory English."""

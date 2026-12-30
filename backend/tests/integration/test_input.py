@@ -14,6 +14,7 @@ BIG = 2**31
         ("get", "/items/0/similar", None),
         ("delete", f"/collections/{BIG}", None),
         ("post", f"/searches/{BIG}/share", None),
+        ("get", f"/searches/{BIG}", None),
         ("post", "/feedback", {"item_id": BIG, "vote": 1}),
         ("post", "/feedback", {"item_id": 1, "vote": 5}),
         ("post", "/collections", {"name": "nul\x00byte"}),

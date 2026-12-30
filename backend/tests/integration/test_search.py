@@ -87,7 +87,7 @@ def test_an_answer_without_the_model_is_not_cached(
     assert fake.runs == 2 and cached == {}
 
 
-def test_votes_change_the_order_and_a_shared_search_shows_the_same(
+def test_votes_change_the_order_and_a_stored_search_keeps_it(
     client, sign_up, add_item, use_pipeline, cached
 ):
     auth = sign_up("alice@example.com")
@@ -100,8 +100,8 @@ def test_votes_change_the_order_and_a_shared_search_shows_the_same(
     shown = _search(client, auth).json()
     assert [r["item_id"] for r in shown["results"]] == [second, first]
     token = client.post(f"/api/v1/searches/{shown['search_id']}/share", headers=auth).json()
-    shared = client.get(f"/api/v1/share/{token['token']}").json()
-    assert shared["results"] == shown["results"]
+    assert client.get(f"/api/v1/share/{token['token']}").json() == shown
+    assert client.get(f"/api/v1/searches/{shown['search_id']}", headers=auth).json() == shown
     assert "feedback" not in cached["movies", "a sandworm"].results[0].breakdown
 
 

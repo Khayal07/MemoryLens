@@ -46,6 +46,15 @@ def history(
     return search_service.list_history(db, user.id)
 
 
+@router.get("/searches/{search_id}", response_model=SearchResponse)
+def past_search(
+    search_id: RowId,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SearchResponse:
+    return share_service.get_own(db, search_id, user.id)
+
+
 @router.post("/searches/{search_id}/share", response_model=ShareResponse)
 def share_search(
     search_id: RowId,

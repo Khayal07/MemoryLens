@@ -11,6 +11,7 @@ def _user_id(client, auth) -> int:
 def test_private_routes_need_a_token(client):
     for method, path in [
         ("get", "/searches"),
+        ("get", "/searches/1"),
         ("get", "/collections"),
         ("get", "/analytics"),
         ("get", "/constellation"),
@@ -89,7 +90,8 @@ def test_history_shows_the_best_match(client, sign_up, add_item, add_search, db)
     best = {"title": "Dune", "image_url": "x.jpg", "confidence": 80.0}
     assert top({"results": [best, {"title": "Other"}]}) == ("Dune", "x.jpg", 80.0)
     # Searches from before snapshots were kept, and ones that found nothing.
-    assert top(None) == top({}) == top({"results": []}) == (None, None, None)
+    assert top({}) == top({"results": []}) == top(None) == (None, None, None)
+    assert client.get(f"/api/v1/searches/{search_id}", headers=alice).status_code == 404
 
 
 def test_catalog_stats_count_each_category(db, add_item):
@@ -117,6 +119,7 @@ def test_history_usage_and_sharing_are_private(client, sign_up, add_item, add_se
     usage = client.get("/api/v1/analytics", headers=bob).json()
     assert usage["total_searches"] == 0 and usage["top_queries"] == []
     assert client.post(f"/api/v1/searches/{search_id}/share", headers=bob).status_code == 404
+    assert client.get(f"/api/v1/searches/{search_id}", headers=bob).status_code == 404
 
     mine = client.get("/api/v1/analytics", headers=alice).json()
     assert mine["top_queries"] == [{"label": "my secret memory", "count": 1}]

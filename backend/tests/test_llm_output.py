@@ -53,10 +53,28 @@ def test_no_matches_is_a_valid_answer():
 
 
 def test_text_is_trimmed_and_safe_for_postgres():
-    raw = '{"title": " Du\\u0000ne ", "confidence": 0.5, "detail": null}'
+    raw = '{"title": " Du\\u0000ne\\ud83d ", "confidence": 0.5, "detail": null}'
     named = parse_reply(raw, Identification)
     assert named.title == "Dune"
     assert named.detail == ""
+
+
+@pytest.mark.parametrize("mismatch", [{}, "", "songs", False, [], {"message": "x"}, None])
+def test_a_malformed_side_remark_does_not_cost_the_matches(mismatch):
+    match = {"item_id": 1, "rating": 0.9}
+    raw = json.dumps({"matches": [match], "category_mismatch": mismatch})
+    reply = parse_reply(raw, Reasoning)
+    assert [m.item_id for m in reply.matches] == [1]
+    assert reply.category_mismatch is None
+
+
+def test_null_matches_means_none():
+    assert parse_reply('{"matches": null}', Reasoning).matches == []
+
+
+def test_a_paragraph_is_no_title():
+    raw = json.dumps({"title": "x" * 600, "confidence": 0.9})
+    assert parse_reply(raw, Identification).title == ""
 
 
 def test_an_unsure_song_guess_is_valid():

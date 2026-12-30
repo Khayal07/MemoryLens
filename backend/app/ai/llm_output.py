@@ -5,17 +5,27 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, Field, ValidationError
 
+MAX_TITLE = 300  # anything longer is a paragraph in the wrong place
+
 
 class LLMOutputError(ValueError):
     """The reply holds no usable JSON object."""
 
 
 def _text(value: object) -> str:
-    # Postgres can't store NUL characters, and a model can emit them as \u0000.
-    return str(value if value is not None else "").replace("\x00", "").strip()
+    # Postgres can store neither NUL characters nor half of a surrogate pair, and a model
+    # can write both as escapes.
+    text = str(value if value is not None else "").encode("utf-8", "ignore").decode()
+    return text.replace("\x00", "").strip()
+
+
+def _title(value: object) -> str:
+    title = _text(value)
+    return title if len(title) <= MAX_TITLE else ""
 
 
 Text = Annotated[str, BeforeValidator(_text)]
+Title = Annotated[str, BeforeValidator(_title)]
 
 
 class Match(BaseModel):
@@ -26,6 +36,8 @@ class Match(BaseModel):
 
 def _valid_matches(value: object) -> list[Match]:
     """Keep the usable matches: one bad entry shouldn't cost the whole answer."""
+    if value is None:
+        return []
     if not isinstance(value, list):
         raise ValueError("matches must be a list")
     matches: dict[int, Match] = {}
@@ -45,15 +57,23 @@ class Mismatch(BaseModel):
     message: Text = ""
 
 
+def _usable_mismatch(value: object) -> Mismatch | None:
+    """A side remark: if it is malformed, the matches still count."""
+    try:
+        return Mismatch.model_validate(value)
+    except ValidationError:
+        return None
+
+
 class Reasoning(BaseModel):
     matches: Annotated[list[Match], BeforeValidator(_valid_matches)] = Field(default_factory=list)
-    category_mismatch: Mismatch | None = None
+    category_mismatch: Annotated[Mismatch | None, BeforeValidator(_usable_mismatch)] = None
 
 
 class Identification(BaseModel):
     """The title the model names from its own knowledge. Empty if it can't tell."""
 
-    title: Text
+    title: Title
     detail: Text = ""
     description: Text = ""
     reason: Text = ""
@@ -62,7 +82,7 @@ class Identification(BaseModel):
 
 
 class SongGuess(BaseModel):
-    title: Text = ""
+    title: Title = ""
     artist: Text = ""
     description: Text = ""
 

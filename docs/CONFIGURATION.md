@@ -79,8 +79,8 @@ Books and song covers need no key.
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` (384-dim) |
 | `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L6-v2` |
 
-Changing `EMBEDDING_MODEL` changes the vector dimension (`EMBEDDING_DIM` in
-`models.py`) and requires a re-ingest.
+Another `EMBEDDING_MODEL` needs the matching `EMBEDDING_DIM` in `backend/app/infra/models.py`, a
+migration of the vector column if the size differs, and the whole catalog loaded again.
 
 ## App
 

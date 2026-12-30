@@ -6,7 +6,7 @@
 #   - Secrets come from the environment; there are no baked-in defaults.
 #
 # Usage:
-#   cp .env.example .env.prod   # then fill in STRONG secrets (see README "Deploying")
+#   cp .env.example .env.prod   # then fill in STRONG secrets (see README "Deploy it")
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 #
 # Put a TLS-terminating reverse proxy (nginx/Caddy/Traefik) in front of the frontend

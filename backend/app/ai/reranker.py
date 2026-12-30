@@ -18,7 +18,8 @@ class CrossEncoderReranker:
         # The tokenizer is not thread-safe and searches run in a thread pool.
         self._lock = Lock()
 
-    def rerank(self, query: str, candidates: list[Candidate], top_n: int = 8) -> list[Candidate]:
+    def rerank(self, query: str, candidates: list[Candidate]) -> list[Candidate]:
+        """All candidates, best first."""
         if not candidates:
             return []
         pairs = [(query, c.rerank_text()) for c in candidates]
@@ -26,8 +27,7 @@ class CrossEncoderReranker:
             scores = self._model.predict(pairs)
         for candidate, score in zip(candidates, scores, strict=True):
             candidate.rerank_score = float(score)
-        ranked = sorted(candidates, key=lambda c: c.rerank_score or 0.0, reverse=True)
-        return ranked[:top_n]
+        return sorted(candidates, key=lambda c: c.rerank_score, reverse=True)
 
 
 @lru_cache

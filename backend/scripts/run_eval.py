@@ -88,7 +88,7 @@ def _retrieve(pipeline, db, category, query: str, args) -> list[str]:
                 db, category.id, keywords, args.leg, meaning
             )
         if args.rerank:
-            candidates = pipeline.reranker.rerank(query, candidates, top_n=args.k)
+            candidates = pipeline.reranker.rerank(query, candidates)
     return [c.title for c in candidates[: args.k]]
 
 

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import confidence, outside
 from app.ai.cleaning import clean_query
+from app.ai.evidence import add_evidence
 from app.ai.language import is_wrong_language, needs_translation
 from app.ai.llm import LLMClient, LLMError
 from app.ai.llm_output import (
@@ -33,7 +34,7 @@ from app.ai.types import Candidate
 from app.core.config import Settings, get_settings
 from app.domain.categories import CATEGORY_KEYS
 from app.infra.models import Category
-from app.schemas.search import MismatchSuggestion, ResultItem, SearchResponse
+from app.schemas.search import MismatchSuggestion, Ranks, ResultItem, SearchResponse
 
 log = structlog.get_logger()
 
@@ -65,12 +66,15 @@ class SearchPipeline:
         # Model calls take seconds. Ending the transaction hands the connection back to
         # the pool meanwhile, otherwise a few slow searches would use up all of them.
         db.commit()
-        candidates = self.find_candidates(db, category, memory)
+        english = self._to_english(memory)
+        candidates = self.find_candidates(db, category, english)
         db.commit()
 
         reasoned, named, question = self._ask_model(category, memory, candidates, language)
         results = self._grounded_results(memory, candidates, reasoned, language)[:max_results]
         results = self._add_named(db, category, memory, results, named, language)[:max_results]
+        from_catalog = [r for r in results if r.metadata.get("source") != outside.SOURCE]
+        add_evidence(db, self.retriever.embedder, memory, english, from_catalog)
         return SearchResponse(
             query=query,
             category=category_key,
@@ -78,18 +82,21 @@ class SearchPipeline:
             suggestion=self._other_category(category_key, memory, reasoned, language),
             clarifying_question=question if self._is_unsettled(results) else None,
             degraded=bool(candidates) and reasoned is None,
+            catalog_size=self.retriever.count(db, category.id),
         )
 
     # --- local search ---------------------------------------------------------------
 
-    def find_candidates(self, db: Session, category: Category, memory: str) -> list[Candidate]:
+    def find_candidates(self, db: Session, category: Category, english: str) -> list[Candidate]:
         """The catalog items that fit best, best first."""
-        english = self._to_english(memory)
         keywords, meaning = self.expand(category, english)
         found = self.retriever.search(
             db, category.id, keywords, k=RETRIEVED, embed_text=meaning
         )
-        return self.reranker.rerank(english, found, top_n=self.settings.rerank_top_n)
+        reranked = self.reranker.rerank(english, found)
+        for place, candidate in enumerate(reranked, 1):
+            candidate.rerank_rank = place
+        return reranked[: self.settings.rerank_top_n]
 
     def _to_english(self, memory: str) -> str:
         """The local models only know English. The model still sees the original memory."""
@@ -209,6 +216,11 @@ class SearchPipeline:
                 confidence=confidence.total(breakdown),
                 reason=_in_language(reason, memory, language),
                 breakdown=breakdown,
+                ranks=Ranks(
+                    meaning=candidate.meaning_rank,
+                    words=candidate.word_rank,
+                    close_reading=candidate.rerank_rank,
+                ),
             )
 
         by_id = {c.item_id: c for c in candidates}

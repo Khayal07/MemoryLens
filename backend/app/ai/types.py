@@ -19,6 +19,10 @@ class Candidate:
     metadata: dict = field(default_factory=dict)
     retrieval_score: float = 0.0
     rerank_score: float | None = None
+    # Places in the search by meaning, by words and by the reranker, counted from 1.
+    meaning_rank: int | None = None
+    word_rank: int | None = None
+    rerank_rank: int | None = None
 
     def rerank_text(self) -> str:
         return f"{self.title}. {self.description}".strip()

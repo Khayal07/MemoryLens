@@ -65,6 +65,10 @@ def test_every_system_prompt_states_the_data_rule(module):
 class TestHijackedModel:
     """Suppose the injection worked and the model answers what the attacker wants."""
 
+    @pytest.fixture(autouse=True)
+    def _no_evidence(self, monkeypatch):
+        monkeypatch.setattr("app.ai.pipeline.add_evidence", lambda *_: None)
+
     def _search(self, reply: dict):
         candidates = [Candidate(1, "Real One", ATTACK, retrieval_score=0.02, rerank_score=1.0)]
         llm = SimpleNamespace(complete_json=lambda *_, **__: json.dumps(reply))
@@ -72,8 +76,10 @@ class TestHijackedModel:
             _env_file=None, env="development", freeform_enabled=False, clarify_enabled=False
         )
         pipeline = SearchPipeline(
-            SimpleNamespace(search=lambda *_, **__: candidates),
-            SimpleNamespace(rerank=lambda _query, found, top_n: found),
+            SimpleNamespace(
+                search=lambda *_, **__: candidates, count=lambda *_: 1, embedder=None
+            ),
+            SimpleNamespace(rerank=lambda _query, found: found),
             llm,
             settings,
         )

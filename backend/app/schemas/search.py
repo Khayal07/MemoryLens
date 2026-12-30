@@ -17,6 +17,30 @@ class SearchRequest(BaseModel):
     language: Literal["az", "en"] | None = None
 
 
+class SharedWord(BaseModel):
+    """The same word in both texts, as each spells it: "tattoos" and "tattooed"."""
+
+    said: str
+    found: str
+
+
+class Evidence(BaseModel):
+    """One part of the memory and the closest sentence of the catalog text."""
+
+    said: str
+    found: str
+    closeness: float  # cosine similarity, 0 to 1
+    shared: list[SharedWord] = Field(default_factory=list)
+
+
+class Ranks(BaseModel):
+    """The place an item had in each step of the search. None: not among its results."""
+
+    meaning: int | None
+    words: int | None
+    close_reading: int
+
+
 class ResultItem(BaseModel):
     item_id: int
     title: str
@@ -32,6 +56,9 @@ class ResultItem(BaseModel):
     breakdown: dict[str, float] | None = None
     # Free-form only: the model's own sentence on why it is this confident.
     confidence_note: str | None = None
+    # Both empty for a title the model named itself.
+    evidence: list[Evidence] = Field(default_factory=list)
+    ranks: Ranks | None = None
 
 
 class MismatchSuggestion(BaseModel):
@@ -52,6 +79,8 @@ class SearchResponse(BaseModel):
     clarifying_question: str | None = None
     # The language model didn't answer, so these results come from search alone.
     degraded: bool = False
+    # How many items of this category were searched.
+    catalog_size: int = 0
 
 
 class SearchSummary(BaseModel):

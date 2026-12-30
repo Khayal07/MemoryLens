@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.ai import outside
+from app.ai.evidence import add_evidence
 from app.ai.llm_output import Identification
 from app.ai.retriever import HybridRetriever
 from app.core.config import get_settings
@@ -156,6 +157,50 @@ def test_titles_are_found_only_among_searchable_items(db, movies, add_item):
     db.commit()
     assert retriever.find_by_title(db, movies.id, "dune").id == item_id
     assert db.get(Item, item_id).title == "Dune"
+
+
+# --- evidence ----------------------------------------------------------------------------
+
+
+class WordEmbedder:
+    """Texts are close when they share words, which is enough to test the pairing."""
+
+    WORDS = ["fish", "taken", "father", "ocean", "crosses"]
+
+    def embed_texts(self, texts):
+        return [[float(w in t.lower()) / 2 for w in self.WORDS] for t in texts]
+
+    def embed_query(self, memory):
+        return self.embed_texts([memory])[0]
+
+
+def _evidence(db, memory, description, english=None):
+    result = ResultItem(item_id=1, title="Finding Nemo", description=description, confidence=50)
+    add_evidence(db, WordEmbedder(), memory, english or memory, [result])
+    return result.evidence
+
+
+NEMO = "A fish is suddenly taken. His father Marlin searches the ocean."
+
+
+def test_each_part_is_paired_with_the_closest_sentence(db):
+    first, second = _evidence(db, "a little fish gets taking, his father crosses the ocean", NEMO)
+    assert (first.said, first.found) == ("a little fish gets taking", "A fish is suddenly taken.")
+    assert second.found == "His father Marlin searches the ocean."
+    assert second.closeness == 0.5
+    # As the keyword search sees it: "his" and "the" don't count.
+    assert [(w.said, w.found) for w in second.shared] == [("father", "father"), ("ocean", "ocean")]
+
+
+def test_a_translated_memory_is_shown_in_the_users_words(db):
+    pairs = _evidence(
+        db, "balıq oğurlanır, atası okeanı keçir", NEMO, "a fish is taken, his father crosses it"
+    )
+    assert [p.said for p in pairs] == ["balıq oğurlanır", "atası okeanı keçir"]
+
+
+def test_no_text_means_no_evidence(db):
+    assert _evidence(db, "a little fish gets taken", "") == []
 
 
 # --- the map -----------------------------------------------------------------------------

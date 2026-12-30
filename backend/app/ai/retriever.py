@@ -44,6 +44,10 @@ def _to_candidate(item: Item, score: float) -> Candidate:
     )
 
 
+def _place(item_id: int, ranked: list[int]) -> int | None:
+    return ranked.index(item_id) + 1 if item_id in ranked else None
+
+
 class HybridRetriever:
     def __init__(self, top_vector: int = 50, top_keyword: int = 50) -> None:
         self.embedder = get_embedder()
@@ -67,12 +71,25 @@ class HybridRetriever:
         keyword_hits = self._keyword_search(db, category_id, query)
 
         row_map: dict[int, Item] = {item.id: item for item, _ in [*vector_hits, *keyword_hits]}
-        fused = reciprocal_rank_fusion(
-            [[item.id for item, _ in vector_hits], [item.id for item, _ in keyword_hits]],
-            weights=self.weights,
-        )
+        by_meaning = [item.id for item, _ in vector_hits]
+        by_words = [item.id for item, _ in keyword_hits]
+        fused = reciprocal_rank_fusion([by_meaning, by_words], weights=self.weights)
+        candidates = []
+        for item_id, score in fused[:k]:
+            candidate = _to_candidate(row_map[item_id], score)
+            candidate.meaning_rank = _place(item_id, by_meaning)
+            candidate.word_rank = _place(item_id, by_words)
+            candidates.append(candidate)
+        return candidates
 
-        return [_to_candidate(row_map[item_id], score) for item_id, score in fused[:k]]
+    def count(self, db: Session, category_id: int) -> int:
+        """How many items of the category can be found."""
+        return db.execute(
+            select(func.count())
+            .select_from(ItemEmbedding)
+            .join(Item, Item.id == ItemEmbedding.item_id)
+            .where(Item.category_id == category_id)
+        ).scalar_one()
 
     def find_by_title(self, db: Session, category_id: int, title: str) -> Item | None:
         """A searchable catalog item with this title, ignoring case."""

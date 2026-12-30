@@ -34,9 +34,7 @@ class Retriever(Protocol):
 
 
 class Reranker(Protocol):
-    """Re-orders candidates by (query, candidate) relevance, keeping the top N."""
+    """Re-orders candidates by (query, candidate) relevance."""
 
-    def rerank(
-        self, query: str, candidates: "list[Candidate]", top_n: int = 8
-    ) -> "list[Candidate]":
+    def rerank(self, query: str, candidates: "list[Candidate]") -> "list[Candidate]":
         ...

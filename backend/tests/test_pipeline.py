@@ -64,6 +64,10 @@ class FakeRetriever:
         self.found = list(found)
         self.in_catalog = in_catalog
         self.searches: list[tuple[str, str]] = []
+        self.embedder = None
+
+    def count(self, db, category_id):
+        return 713
 
     def search(self, db, category_id, query, k=30, embed_text=None):
         self.searches.append((query, embed_text))
@@ -73,9 +77,9 @@ class FakeRetriever:
         return self.in_catalog
 
 
-class KeepOrder:
-    def rerank(self, query, candidates, top_n):
-        return candidates[:top_n]
+class ByScore:
+    def rerank(self, query, candidates):
+        return sorted(candidates, key=lambda c: c.rerank_score, reverse=True)
 
 
 class FakeDB:
@@ -102,6 +106,7 @@ def stored(monkeypatch):
         )  # fmt: skip
 
     monkeypatch.setattr(pipeline.outside, "get_or_create", get_or_create)
+    monkeypatch.setattr(pipeline, "add_evidence", lambda *_: None)
     return titles
 
 
@@ -131,7 +136,7 @@ def search(
     defaults = {"translate_enabled": False, "song_guess_enabled": False}
     retriever = retriever or FakeRetriever(found)
     config = Settings(_env_file=None, env="development", **{**defaults, **settings})
-    return SearchPipeline(retriever, KeepOrder(), llm, config).run(
+    return SearchPipeline(retriever, ByScore(), llm, config).run(
         FakeDB(category), category, memory, language=language
     )
 
@@ -171,6 +176,13 @@ def test_a_broken_reply_is_asked_for_once_more():
 def test_the_wrong_language_is_dropped():
     reply = {"matches": [{"item_id": 1, "reason": "Это он", "rating": 0.9}]}
     assert search(FakeLLM(reason=reply), [candidate()]).results[0].reason is None
+
+
+def test_the_reranker_decides_the_order():
+    found = [candidate(1, "Jaws", rerank=-9), candidate(2, "Titanic", rerank=1)]
+    out = search(FakeLLM(), found)
+    assert [(r.title, r.ranks.close_reading) for r in out.results] == [("Titanic", 1), ("Jaws", 2)]
+    assert out.catalog_size == 713
 
 
 # --- titles the model names -------------------------------------------------------------

@@ -4,8 +4,8 @@
 
 ## 1. Clean and translate (`cleaning.py`, `language.py`)
 
-A memory has 3 to 1000 characters. Control characters go, spaces collapse, the words stay as
-they are.
+A memory has 3 to 1000 characters. Repeated spaces and line breaks become one space, the words
+stay as they are.
 
 The embedding model and the reranker only know English, so an Azerbaijani memory is
 translated first. It is recognised by its letters, or by common Azerbaijani words when
@@ -43,9 +43,10 @@ Three calls run in parallel:
 - **Name**: which title is this, from your own knowledge.
 - **Ask**: one question that would separate the candidates.
 
-Replies must be JSON of a fixed shape and are checked with Pydantic. Bad JSON is asked for
-once more. Memory and catalog texts are passed as marked data, not as instructions, and the
-model has no tools, so a hidden instruction in a text has nothing to act on.
+Replies must be JSON of a fixed shape and are checked with Pydantic. A rating that can't be
+read is asked for once more; the other two are left out. Memory and catalog texts are passed as
+marked data, not as instructions, and the model has no tools, so a hidden instruction in a text
+has nothing to act on.
 `tests/test_prompt_injection.py` covers this.
 
 OpenAI is asked first, OpenRouter if it fails. If neither answers, the local ranking is the

@@ -48,5 +48,11 @@ def test_validation_errors_do_not_echo_the_password(client):
 
 
 def test_large_bodies_are_refused(client):
-    resp = client.post("/api/v1/auth/login", content=b"x" * 70_000)
+    assert client.post("/api/v1/auth/login", content=b"x" * 70_000).status_code == 413
+
+
+def test_large_bodies_are_refused_without_a_declared_size(client):
+    chunks = (b"x" * 10_000 for _ in range(100))
+    resp = client.post("/api/v1/auth/login", content=chunks)
     assert resp.status_code == 413
+    assert resp.json()["error"]["message"] == "Request is too large."

@@ -5,6 +5,7 @@ import time
 from uuid import uuid4
 
 import structlog
+from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -45,14 +46,31 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
 
 async def _respond(request: Request, call_next) -> Response:
-    length = request.headers.get("content-length", "0")
-    if not length.isdigit() or int(length) > MAX_BODY_BYTES:
-        return error_response(413, "too_large", "Request is too large.")
     try:
         return await call_next(request)
     except Exception:
         log.exception("request.failed")
         return error_response(500, "internal_error", "Something went wrong on our side.")
+
+
+class BodyLimitMiddleware:
+    """Counts the bytes that arrive, because a chunked request doesn't announce its size."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > MAX_BODY_BYTES:
+                raise HTTPException(413, "Request is too large.")
+            return message
+
+        await self.app(scope, limited_receive if scope["type"] == "http" else receive, send)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

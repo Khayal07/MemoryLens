@@ -22,7 +22,11 @@ from app.core.errors import (
     request_validation_handler,
 )
 from app.core.logging import configure_logging
-from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from app.core.middleware import (
+    BodyLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
 
 settings = get_settings()
 configure_logging()
@@ -37,6 +41,7 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
 )
 
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(RequestContextMiddleware)
 app.add_middleware(SecurityHeadersMiddleware, production=settings.is_production)
 app.add_middleware(

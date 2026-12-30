@@ -34,7 +34,7 @@ def catalog_stats(db: Session) -> dict:
 
 
 def backfill_song_covers(db: Session) -> dict:
-    """Fill missing iTunes cover art for song rows. Mirrors scripts/backfill_song_covers."""
+    """Fill missing iTunes cover art for song rows."""
     rows = (
         db.execute(
             select(Item)

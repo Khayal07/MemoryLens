@@ -1,18 +1,8 @@
-"""Query cleaning + validation. Runs before anything touches retrieval or the LLM:
-normalizes whitespace, enforces length, and scrubs obvious prompt-injection so a
-memory fragment can't hijack the reasoning step."""
-
-import re
+"""Query cleaning and validation, before retrieval or the LLM see the text. Injection
+attempts are not filtered here: see prompts/data.py for how prompts keep them inert."""
 
 MIN_LEN = 3
 MAX_LEN = 1000
-
-_INJECTION_PATTERNS = [
-    re.compile(r"ignore\s+(all\s+|the\s+)?(previous|above|prior)\s+instructions", re.I),
-    re.compile(r"disregard\s+(all\s+|the\s+)?(previous|above)\b", re.I),
-    re.compile(r"system\s+prompt", re.I),
-    re.compile(r"you\s+are\s+now\b", re.I),
-]
 
 
 class QueryError(ValueError):
@@ -28,9 +18,4 @@ def validate_query(raw: str) -> None:
 
 
 def clean_query(raw: str) -> str:
-    text = (raw or "").strip()
-    text = re.sub(r"\s+", " ", text)
-    for pattern in _INJECTION_PATTERNS:
-        text = pattern.sub(" ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text[:MAX_LEN]
+    return " ".join((raw or "").split())[:MAX_LEN]

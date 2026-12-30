@@ -2,18 +2,19 @@
 among grounded candidates — it must never invent an item_id — which keeps results
 truthful even with a weaker/free model."""
 
+from app.ai.prompts.data import DATA_RULE, quote
 from app.ai.prompts.language import language_directive
 from app.ai.types import Candidate
 
 PROMPT_VERSION = "reasoning_v3"
 
-SYSTEM_PROMPT = """You are MemoryLens, an assistant that identifies things people \
+SYSTEM_PROMPT = f"""You are MemoryLens, an assistant that identifies things people \
 only partially remember.
 
 You are given:
 - a CATEGORY the user is searching in (e.g. Movies, Songs, Books)
 - a fuzzy MEMORY the user typed
-- a numbered list of CANDIDATES retrieved from a real catalog
+- CANDIDATES retrieved from a real catalog, one JSON object per line
 
 Your job:
 1. Choose the candidates whose details best fit the memory. Only choose from the \
@@ -37,11 +38,13 @@ the user wrote the MEMORY in (e.g. if the memory is in Azerbaijani, answer in \
 Azerbaijani). Keep real titles in their original form. This affects only the wording \
 of your explanations, never the item selection.
 
+{DATA_RULE}
+
 Respond with ONLY a JSON object of this exact shape:
-{
-  "matches": [{"item_id": <int>, "reason": "<text>", "rating": <0..1>}],
-  "category_mismatch": {"suspected_category": "<key>", "message": "<text>"} | null
-}"""
+{{
+  "matches": [{{"item_id": <int>, "reason": "<text>", "rating": <0..1>}}],
+  "category_mismatch": {{"suspected_category": "<key>", "message": "<text>"}} | null
+}}"""
 
 
 def build_user_prompt(
@@ -54,14 +57,17 @@ def build_user_prompt(
     lines = [
         f"CATEGORY: {category_display}",
         f"VALID CATEGORY KEYS: {', '.join(category_keys)}",
-        f"MEMORY: {query}",
+        f"MEMORY: {quote(query)}",
         "",
         "CANDIDATES:",
     ]
     for c in candidates:
-        meta = ", ".join(f"{k}={v}" for k, v in c.metadata.items() if v)
-        suffix = f" ({meta})" if meta else ""
-        lines.append(f"- item_id={c.item_id}: {c.title}{suffix} — {c.description}")
+        details = {k: v for k, v in c.metadata.items() if v}
+        lines.append(
+            quote(
+                {"item_id": c.item_id, "title": c.title, **details, "description": c.description}
+            )
+        )
     lines.append("")
     directive = language_directive(language)
     lines.append(

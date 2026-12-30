@@ -17,6 +17,8 @@ from app.schemas.search import SearchRequest
         "gemi batir ve ask",
         "it sahibini gozleyir",  # "it" is a dog
         "he, hemin film",
+        "qadin oxuyur i will always love you",
+        "The Rock kimi kecel bir aktyor",
     ],
 )
 def test_azerbaijani_is_translated_with_or_without_diacritics(memory):

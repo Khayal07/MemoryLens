@@ -11,10 +11,15 @@ _ENGLISH = frozenset(
     "the a of and with who his she they that this from by for about where when to but was "
     "are has gets into their while after what which its him them were have you".split()
 )
+# A memory can mix both: "qadin oxuyur i will always love you".
+_AZERBAIJANI = frozenset(
+    "bir iki ve ile kimi olan amma sonra hansi deyil haqqinda qadin oglan".split()
+)
 
 
 def looks_english(text: str) -> bool:
-    return any(word in _ENGLISH for word in _WORD.findall(text.lower()))
+    words = set(_WORD.findall(text.lower()))
+    return bool(words & _ENGLISH) and not words & _AZERBAIJANI
 
 
 def is_english_text(text: str) -> bool:

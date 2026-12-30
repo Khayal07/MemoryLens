@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Result from "../components/Result";
 import SearchForm from "../components/SearchForm";
 import { useI18n } from "../i18n/LanguageContext";
 import { useTitle } from "../lib/hooks";
-import type { Category, SearchResponse } from "../lib/types";
+import type { Category, PendingSearch, SearchResponse } from "../lib/types";
 
 /** Real answers of this app, saved with scripts/save_examples.py. One per category. */
 const EXAMPLES = { en: () => import("../examples/en.json"), az: () => import("../examples/az.json") };
@@ -16,8 +16,9 @@ type Examples = Record<Category, SearchResponse>;
 export default function Landing() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const [text, setText] = useState("");
-  const [category, setCategory] = useState<Category>("movies");
+  const draft = (useLocation().state as { draft?: PendingSearch } | null)?.draft;
+  const [text, setText] = useState(draft?.query ?? "");
+  const [category, setCategory] = useState<Category>(draft?.category ?? "movies");
   const examples = useQuery({
     queryKey: ["examples", lang],
     queryFn: async () => (await EXAMPLES[lang]()).default as unknown as Examples,
@@ -25,6 +26,11 @@ export default function Landing() {
   });
   const example = examples.data?.[category];
   useTitle();
+
+  async function signUp(search: PendingSearch) {
+    await navigate(".", { replace: true, state: { draft: search } }); // for the back button
+    await navigate("/register", { state: { search } });
+  }
 
   return (
     <>
@@ -34,7 +40,7 @@ export default function Landing() {
         onText={setText}
         category={category}
         onCategory={setCategory}
-        onSearch={(search) => void navigate("/register", { state: { search } })}
+        onSearch={(search) => void signUp(search)}
       />
       <p className="soft">
         {t("landing.note")}{" "}

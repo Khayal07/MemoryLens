@@ -6,6 +6,7 @@ import { applyTheme, currentTheme, type Theme } from "../lib/theme";
 import { useTyping } from "../lib/hooks";
 import Choice from "./Choice";
 import Icon from "./Icon";
+import { Loading } from "./Notice";
 
 const PAGES = [
   ["/", "search"],
@@ -59,7 +60,7 @@ export default function Layout() {
       </header>
 
       <main id="main" className="page" tabIndex={-1}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>
       </main>
@@ -124,7 +125,8 @@ function Footer() {
           <button
             className="link"
             onClick={async () => {
-              await navigate("/"); // first, or a private page would ask to sign in again
+              // First and at once, or the private page would still be there and ask to sign in.
+              await navigate("/", { flushSync: true });
               auth.signOut();
             }}
           >

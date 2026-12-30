@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Notice, useErrorText } from "../components/Notice";
 import Result from "../components/Result";
-import SearchForm from "../components/SearchForm";
+import SearchForm, { MAX_LENGTH } from "../components/SearchForm";
 import Waiting from "../components/Waiting";
 import { useI18n } from "../i18n/LanguageContext";
-import { api } from "../lib/api";
-import { useTitle } from "../lib/hooks";
+import { api, ApiError } from "../lib/api";
+import { useOnce, useTitle } from "../lib/hooks";
 import type { Category, PendingSearch, SearchResponse } from "../lib/types";
 
 /** What brought the user here: a search typed before signing in, or an answer that has
@@ -30,21 +30,37 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
   );
   useTitle(answer?.results[0]?.title);
 
+  // An answer that arrives after the user went to another page must not pull them back.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
   const search = useMutation({
     mutationFn: ({ category, query }: PendingSearch) => api.search(category, query, lang),
-    onSuccess: async (found) => {
+    onSuccess: (found) => {
       queryClient.setQueryData(["search", String(found.search_id)], found);
       for (const key of ["history", "map", "usage"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
-      await navigate(`/searches/${found.search_id}`, { state: { fresh: true } });
+      if (here.current) void navigate(`/searches/${found.search_id}`, { state: { fresh: true } });
+    },
+    onError: (error, asked) => {
+      // The search goes on after signing in again.
+      if (error instanceof ApiError && error.code === "session_expired") {
+        void navigate("/login", { state: { search: asked } });
+      }
     },
   });
 
+  const send = useOnce(search.mutate);
   function run(next: PendingSearch) {
     setText(next.query);
     setCategory(next.category);
-    search.mutate(next);
+    send(next);
   }
 
   const started = useRef(false);
@@ -98,10 +114,7 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
             <Clarify
               question={answer.clarifying_question}
               onAnswer={(detail) =>
-                run({
-                  category: answer.category,
-                  query: `${answer.query}. ${answer.clarifying_question} ${detail}`.slice(0, 1000),
-                })
+                run({ category: answer.category, query: withDetail(answer.query, detail) })
               }
             />
           )}
@@ -124,6 +137,12 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
       )}
     </>
   );
+}
+
+/** The detail always fits: a long memory loses its end instead. */
+function withDetail(memory: string, detail: string): string {
+  const start = memory.slice(0, MAX_LENGTH - detail.length - 2).replace(/[\s.]+$/, "");
+  return `${start}. ${detail}`;
 }
 
 /** Asked when the best match is weak: one detail that would separate the candidates. */

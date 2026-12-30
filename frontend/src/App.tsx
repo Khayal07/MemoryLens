@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import Account from "./auth/Account";
 import { Private, useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
-import { NotFound } from "./components/Notice";
+import { Crashed, NotFound } from "./components/Notice";
 import Search from "./pages/Search";
 
 const Collections = lazy(() => import("./pages/Collections"));
@@ -23,19 +23,26 @@ function Home() {
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <Crashed />,
     children: [
-      { path: "/", element: <Home /> },
-      { path: "/login", element: <Account key="login" mode="login" /> },
-      { path: "/register", element: <Account key="register" mode="register" /> },
-      { path: "/s/:token", element: <Shared /> },
-      { path: "/searches/:id", element: <Private><PastSearch /></Private> },
-      { path: "/history", element: <Private><History /></Private> },
-      { path: "/collections", element: <Private><Collections /></Private> },
-      { path: "/constellation", element: <Private><Map /></Private> },
-      { path: "/challenge", element: <Private><Daily /></Private> },
-      { path: "/analytics", element: <Private><Usage /></Private> },
-      { path: "/more", element: <Private><More /></Private> },
-      { path: "*", element: <NotFound /> },
+      {
+        // Again here, so the header stays when a page fails.
+        errorElement: <Crashed />,
+        children: [
+          { path: "/", element: <Home /> },
+          { path: "/login", element: <Account key="login" mode="login" /> },
+          { path: "/register", element: <Account key="register" mode="register" /> },
+          { path: "/s/:token", element: <Shared /> },
+          { path: "/searches/:id", element: <Private><PastSearch /></Private> },
+          { path: "/history", element: <Private><History /></Private> },
+          { path: "/collections", element: <Private><Collections /></Private> },
+          { path: "/constellation", element: <Private><Map /></Private> },
+          { path: "/challenge", element: <Private><Daily /></Private> },
+          { path: "/analytics", element: <Private><Usage /></Private> },
+          { path: "/more", element: <Private><More /></Private> },
+          { path: "*", element: <NotFound /> },
+        ],
+      },
     ],
   },
 ]);

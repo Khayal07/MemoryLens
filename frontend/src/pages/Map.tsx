@@ -10,7 +10,7 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { ErrorNotice, Notice } from "../components/Notice";
+import { ErrorNotice, Loading, Notice } from "../components/Notice";
 import Poster from "../components/Poster";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
@@ -30,7 +30,7 @@ export default function Map() {
     <>
       <h1>{t("nav.map")}</h1>
       <p className="soft">{t("map.hint")}</p>
-      {map.isPending && <p className="soft">{t("loading")}</p>}
+      {map.isPending && <Loading />}
       {map.isError && <ErrorNotice error={map.error} retry={() => void map.refetch()} />}
       {map.data?.nodes.length === 0 && (
         <Notice title={t("map.empty")}>
@@ -80,7 +80,7 @@ function Cover({ node }: { node: MapNode }) {
   const source = webUrl(node.source_url);
   const face = (
     <>
-      <Poster url={node.image_url} title="" />
+      <Poster url={node.image_url} title={node.title} />
       <span className="caption">{node.title}</span>
     </>
   );

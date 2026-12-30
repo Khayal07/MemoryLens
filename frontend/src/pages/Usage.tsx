@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ErrorNotice, Notice } from "../components/Notice";
+import { ErrorNotice, Loading, Notice } from "../components/Notice";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
 import { useTitle } from "../lib/hooks";
@@ -13,7 +13,7 @@ export default function Usage() {
   return (
     <>
       <h1>{t("nav.usage")}</h1>
-      {usage.isPending && <p className="soft">{t("loading")}</p>}
+      {usage.isPending && <Loading />}
       {usage.isError && <ErrorNotice error={usage.error} retry={() => void usage.refetch()} />}
       {usage.data?.total_searches === 0 && (
         <Notice title={t("usage.empty")}>

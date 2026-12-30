@@ -1,21 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ErrorNotice, Notice, useErrorText } from "../components/Notice";
+import { ErrorNotice, Loading, Notice, useErrorText } from "../components/Notice";
 import Poster from "../components/Poster";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
-import { useTitle } from "../lib/hooks";
+import { useOnce, useTitle } from "../lib/hooks";
 import { webUrl } from "../lib/links";
 import type { Collection, SavedItem } from "../lib/types";
 
 /** A change to a collection, after which the list is loaded again. */
 function useChange<T>(change: (value: T) => Promise<unknown>, onSuccess?: () => void) {
   const queryClient = useQueryClient();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: change,
     onSuccess,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["collections"] }),
   });
+  return { ...mutation, mutate: useOnce(mutation.mutate) };
 }
 
 export default function Collections() {
@@ -34,9 +35,10 @@ export default function Collections() {
         name={name}
         onName={setName}
         onSubmit={create.mutate}
+        busy={create.isPending}
         error={create.error}
       />
-      {collections.isPending && <p className="soft">{t("loading")}</p>}
+      {collections.isPending && <Loading />}
       {collections.isError && (
         <ErrorNotice error={collections.error} retry={() => void collections.refetch()} />
       )}
@@ -71,6 +73,7 @@ function CollectionSection({ collection }: { collection: Collection }) {
           <button
             onClick={() => {
               setName(collection.name);
+              rename.reset(); // the error of an earlier try
               setMode("rename");
             }}
           >
@@ -95,6 +98,7 @@ function CollectionSection({ collection }: { collection: Collection }) {
           name={name}
           onName={setName}
           onSubmit={rename.mutate}
+          busy={rename.isPending}
           onCancel={view}
           error={rename.error}
         />
@@ -143,10 +147,11 @@ interface NameFormProps {
   onName: (name: string) => void;
   onSubmit: (name: string) => void;
   onCancel?: () => void;
+  busy: boolean;
   error: Error | null;
 }
 
-function NameForm({ label, button, name, onName, onSubmit, onCancel, error }: NameFormProps) {
+function NameForm({ label, button, name, onName, onSubmit, onCancel, busy, error }: NameFormProps) {
   const { t } = useI18n();
   const errorText = useErrorText();
   function submit(event: FormEvent) {
@@ -163,7 +168,7 @@ function NameForm({ label, button, name, onName, onSubmit, onCancel, error }: Na
         value={name}
         onChange={(e) => onName(e.target.value)}
       />
-      <button className="quiet" disabled={!name.trim()}>{button}</button>
+      <button className="quiet" disabled={!name.trim() || busy}>{button}</button>
       {onCancel && <button type="button" className="quiet" onClick={onCancel}>{t("cancel")}</button>}
       {error && <p className="error" role="alert">{errorText(error, { conflict: t("save.taken") })}</p>}
     </form>

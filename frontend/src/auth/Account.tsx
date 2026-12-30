@@ -24,7 +24,8 @@ export default function Account({ mode }: { mode: "login" | "register" }) {
   const [busy, setBusy] = useState(false);
   useTitle(t(`${mode}.title`));
 
-  if (auth.status === "member") {
+  // "unreachable": the password was right, but the server is busy. The next page can retry.
+  if (auth.status === "member" || auth.status === "unreachable") {
     return <Navigate to={interrupted.from ?? "/"} state={{ search: interrupted.search }} replace />;
   }
 
@@ -37,6 +38,7 @@ export default function Account({ mode }: { mode: "login" | "register" }) {
       await auth.signIn(await api[mode](email, password));
     } catch (err) {
       setError(errorText(err, { unauthorized: t("login.wrong"), conflict: t("register.taken") }));
+    } finally {
       setBusy(false);
     }
   }

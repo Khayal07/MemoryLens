@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ErrorNotice, Notice } from "../components/Notice";
+import { ErrorNotice, Loading, Notice } from "../components/Notice";
 import Poster from "../components/Poster";
 import { useI18n, type Lang } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
@@ -24,7 +24,7 @@ export default function History() {
   return (
     <>
       <h1>{t("nav.history")}</h1>
-      {history.isPending && <p className="soft">{t("loading")}</p>}
+      {history.isPending && <Loading />}
       {history.isError && <ErrorNotice error={history.error} retry={() => void history.refetch()} />}
       {history.data?.length === 0 && (
         <Notice title={t("history.empty")}>

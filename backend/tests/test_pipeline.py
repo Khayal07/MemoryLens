@@ -173,6 +173,12 @@ def test_a_broken_reply_is_asked_for_once_more():
     assert llm.count("reason") == 2
 
 
+def test_ratings_for_made_up_items_only_are_no_answer():
+    out = search(FakeLLM(reason=rated((77, 0.9))), [candidate()])
+    assert out.degraded
+    assert "llm" not in out.results[0].breakdown
+
+
 def test_the_wrong_language_is_dropped():
     reply = {"matches": [{"item_id": 1, "reason": "Это он", "rating": 0.9}]}
     assert search(FakeLLM(reason=reply), [candidate()]).results[0].reason is None
@@ -205,6 +211,14 @@ def test_a_surer_outside_title_goes_first():
     assert other.title == "Titanic"
 
 
+def test_a_named_title_goes_below_every_surer_match():
+    # In the model's order, but the second one is surer because the reranker agrees.
+    found = [candidate(1, "Jaws", rerank=-6), candidate(2, "Titanic", rerank=1)]
+    llm = FakeLLM(reason=rated((1, 0.6), (2, 0.55)), name=named(confidence=0.5))
+    results = search(llm, found).results
+    assert [r.title for r in results] == ["Jaws", "Titanic", "Counting Stars"]
+
+
 def test_a_less_sure_outside_title_goes_below():
     llm = FakeLLM(reason=rated((1, 0.8)), name=named(confidence=0.1))
     assert [r.title for r in search(llm, [candidate()]).results] == ["Titanic", "Counting Stars"]
@@ -227,6 +241,21 @@ def test_the_exact_title_wins_over_a_variant():
     llm = FakeLLM(reason=rated((1, 0.3), (2, 0.2)), name=named("Dune", confidence=0.8))
     out = search(llm, [candidate(1, "Dune: Part Two"), candidate(2, "Dune")])
     assert out.results[0].title == "Dune"
+
+
+def test_the_exact_title_in_the_catalog_wins_over_a_variant_in_the_results():
+    row = Item(id=7, title="The Avengers", description="Loki attacks.", item_metadata={})
+    retriever = FakeRetriever([candidate(1, "Avengers: Infinity War")], in_catalog=row)
+    llm = FakeLLM(reason=rated((1, 0.3)), name=named("The Avengers", confidence=0.9))
+    best, other = search(llm, retriever=retriever).results
+    assert (best.item_id, best.confidence) == (7, 90.0)
+    assert "ai_agreement" not in other.breakdown
+
+
+def test_agreement_never_moves_a_result_down():
+    found = [candidate(1, "Titanic", rerank=-6), candidate(2, "Jaws", rerank=2)]
+    llm = FakeLLM(reason=rated((1, 0.6), (2, 0.55)), name=named("Titanic", confidence=0.5))
+    assert search(llm, found).results[0].title == "Titanic"
 
 
 def test_a_sequel_is_not_the_named_title():

@@ -145,7 +145,14 @@ class SearchPipeline:
         prompt = reasoning.build_user_prompt(
             category.display_name, sorted(CATEGORY_KEYS), memory, candidates, language
         )
-        return self._json(Reasoning, reasoning.SYSTEM_PROMPT, prompt, attempts=2)
+        reply = self._json(Reasoning, reasoning.SYSTEM_PROMPT, prompt, attempts=2)
+        if reply and reply.matches:
+            known = {c.item_id for c in candidates}
+            reply.matches = [m for m in reply.matches if m.item_id in known]
+            if not reply.matches:
+                log.warning("pipeline.bad_reply", expected="Reasoning", error="only unknown ids")
+                return None
+        return reply
 
     def _name_title(self, category, memory, language) -> Identification | None:
         if not self.settings.freeform_enabled:
@@ -223,11 +230,9 @@ class SearchPipeline:
                 ),
             )
 
-        by_id = {c.item_id: c for c in candidates}
-        # Ids the model made up are ignored.
-        matches = [m for m in reasoned.matches if m.item_id in by_id] if reasoned else []
-        if matches:
-            matches.sort(key=lambda m: m.rating, reverse=True)
+        if reasoned and reasoned.matches:
+            by_id = {c.item_id: c for c in candidates}
+            matches = sorted(reasoned.matches, key=lambda m: m.rating, reverse=True)
             return [result(by_id[m.item_id], m.rating, m.reason) for m in matches]
         return [result(c, None if reasoned is None else 0.0, "") for c in candidates]
 
@@ -244,11 +249,15 @@ class SearchPipeline:
         note = _in_language(named.confidence_reason, memory, language)
         reason = _in_language(named.reason, memory, language)
 
-        agreed = next((r for r in results if slug(r.title) == slug(named.title)), None) or next(
-            (r for r in results if same_title(r.title, named.title)), None
-        )
+        # The exact title first, in the results or elsewhere in the catalog. Only then a
+        # variant, or "The Avengers" would count as "Avengers: Infinity War".
+        agreed = next((r for r in results if slug(r.title) == slug(named.title)), None)
+        item = None if agreed else self.retriever.find_by_title(db, category.id, named.title)
+        if not agreed and not item:
+            agreed = next((r for r in results if same_title(r.title, named.title)), None)
         if agreed:
             # Search and the model found it independently, which makes it more likely.
+            place = results.index(agreed)
             results = [r for r in results if r is not agreed]
             lift = round(named_confidence - agreed.confidence, 1)
             if lift > 0:
@@ -256,28 +265,27 @@ class SearchPipeline:
                 agreed.confidence = confidence.total(agreed.breakdown)
             agreed.reason = agreed.reason or reason
             agreed.confidence_note = note
-            return _place(agreed, results)
+            place = min(place, _place_for(agreed, results))
+            return [*results[:place], agreed, *results[place:]]
 
         # In the catalog but missed by the search, or not in the catalog at all.
-        item = self.retriever.find_by_title(db, category.id, named.title)
         in_catalog = item is not None
         item = item or outside.get_or_create(db, category, named)
         breakdown = {"ai_knowledge": round(named_confidence, 1)}
-        return _place(
-            ResultItem(
-                item_id=item.id,
-                title=item.title,
-                description=(None if in_catalog else named.description) or item.description or "",
-                image_url=item.image_url,
-                source_url=item.source_url,
-                metadata=item.item_metadata,
-                confidence=confidence.total(breakdown),
-                reason=reason,
-                breakdown=breakdown,
-                confidence_note=note,
-            ),
-            results,
+        result = ResultItem(
+            item_id=item.id,
+            title=item.title,
+            description=(None if in_catalog else named.description) or item.description or "",
+            image_url=item.image_url,
+            source_url=item.source_url,
+            metadata=item.item_metadata,
+            confidence=confidence.total(breakdown),
+            reason=reason,
+            breakdown=breakdown,
+            confidence_note=note,
         )
+        place = _place_for(result, results)
+        return [*results[:place], result, *results[place:]]
 
     def _is_unsettled(self, results: list[ResultItem]) -> bool:
         """Whether one more detail from the user would help."""
@@ -309,12 +317,11 @@ def _in_language(text: str, memory: str, language: str | None) -> str | None:
     return None if not text or is_wrong_language(text, memory, language) else text
 
 
-def _place(result: ResultItem, results: list[ResultItem]) -> list[ResultItem]:
-    """Insert above the first result that is less certain."""
-    position = next(
-        (i for i, r in enumerate(results) if r.confidence < result.confidence), len(results)
-    )
-    return [*results[:position], result, *results[position:]]
+def _place_for(result: ResultItem, results: list[ResultItem]) -> int:
+    """Below everything at least as certain. The results are in the model's order, which
+    isn't always the order of their confidence."""
+    surer = [i for i, r in enumerate(results) if r.confidence >= result.confidence]
+    return surer[-1] + 1 if surer else 0
 
 
 @lru_cache

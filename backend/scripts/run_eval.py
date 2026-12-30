@@ -1,4 +1,5 @@
-"""Benchmark: recall@k and MRR over eval/dataset.json (tuning) or eval/heldout.json.
+"""Benchmark: recall@k and MRR. eval/dataset.json and eval/tuning.json are for choosing
+between variants, eval/heldout.json only confirms the choice.
 
     python -m scripts.run_eval                               # hybrid + rerank, no LLM, free
     python -m scripts.run_eval --dataset heldout
@@ -245,7 +246,7 @@ def _print_summary(summary: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=["dataset", "heldout"], default="dataset")
+    parser.add_argument("--dataset", choices=["dataset", "tuning", "heldout"], default="dataset")
     parser.add_argument("--label", default="baseline", help="name for the results file")
     parser.add_argument("--k", type=int, default=5, help="results scored per query")
     parser.add_argument("--leg", choices=["hybrid", "vector", "keyword"], default="hybrid")

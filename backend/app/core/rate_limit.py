@@ -31,6 +31,26 @@ def hit(
         raise RateLimitedError(message)
 
 
+def charge_search(user_id: int) -> None:
+    """Count one search that calls paid models, against the user's day and everybody's."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    rest_of_day = max(1, int((midnight - now).total_seconds()))
+    hit(
+        f"q:search:user:{user_id}:{now.date()}",
+        settings.search_daily_quota,
+        rest_of_day,
+        "Daily search limit reached. Please try again tomorrow.",
+    )
+    hit(
+        f"q:search:all:{now.date()}",
+        settings.search_daily_total,
+        rest_of_day,
+        "MemoryLens has reached its search limit for today. Please try again tomorrow.",
+    )
+
+
 def _count(key: str, window_seconds: int) -> int:
     if not redis_unavailable():
         try:
@@ -65,9 +85,3 @@ def client_ip(request: Request) -> str:
     if header and (value := request.headers.get(header)):
         return value.strip()
     return request.client.host if request.client else "unknown"
-
-
-def seconds_until_utc_midnight() -> int:
-    now = datetime.now(UTC)
-    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return max(1, int((midnight - now).total_seconds()))

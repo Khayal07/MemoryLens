@@ -6,7 +6,6 @@ LLM writes the clues once when the day's row is created and they are stored.
 Guess checking reuses the pipeline's loose title matching (app/ai/matching.py)."""
 
 import hashlib
-import json
 import re
 from datetime import UTC, date, datetime
 
@@ -16,7 +15,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.ai.llm import LLMError
-from app.ai.matching import same_title
+from app.ai.llm_output import Clues, LLMOutputError, parse_reply
+from app.ai.matching import is_correct_guess, slug
 from app.ai.prompts import challenge as challenge_prompt
 from app.core.errors import NotFoundError, ValidationError
 from app.infra.models import Category, ChallengeAttempt, DailyChallenge, Item
@@ -25,7 +25,6 @@ from app.schemas.challenge import ChallengeAnswer, ChallengeState
 log = structlog.get_logger()
 
 GUESS_LIMIT = 3
-_JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 # Title words shorter than this, or in this set, don't count as an answer leak.
 _STOPWORDS = {"the", "and", "of", "a", "an", "in", "on", "for", "with", "to"}
 
@@ -46,7 +45,7 @@ def submit_guess(db: Session, user_id: int, guess: str, llm=None) -> ChallengeSt
         raise ValidationError("Today's challenge is already finished.")
 
     attempt.guesses_used += 1
-    correct = same_title(guess, ch.item.title)
+    correct = is_correct_guess(guess, ch.item.title)
     if correct:
         attempt.solved = True
     db.commit()
@@ -189,8 +188,9 @@ def _clues_for(item: Item, llm=None) -> list[str]:
                 category.display_name, item.title, item.description
             ),
         )
-        clues = [c for c in _parse_clues(raw) if c.strip() and not _leaks_title(c, item.title)]
-    except (LLMError, ValueError) as exc:
+        written = parse_reply(raw, Clues).clues[:3]
+        clues = [c for c in written if c and not _leaks_title(c, item.title)]
+    except (LLMError, LLMOutputError) as exc:
         log.warning("challenge.clues_failed", error=str(exc))
     # Top up positionally so a dropped clue 3 is replaced by the MOST revealing
     # fallback, keeping the cryptic→giveaway progression.
@@ -198,34 +198,17 @@ def _clues_for(item: Item, llm=None) -> list[str]:
     return (clues + fallback[len(clues):])[:3]
 
 
-def _parse_clues(raw: str) -> list[str]:
-    match = _JSON_OBJECT.search(raw or "")
-    if not match:
-        raise ValueError("No JSON object in clue response.")
-    data = json.loads(match.group(0))
-    clues = data.get("clues")
-    if not isinstance(clues, list):
-        raise ValueError("Clue response missing a 'clues' list.")
-    return [str(c) for c in clues][:3]
-
-
 def _title_tokens(title: str) -> set[str]:
-    return {
-        t
-        for t in re.findall(r"[a-z0-9]+", title.lower())
-        if len(t) >= 3 and t not in _STOPWORDS
-    }
+    return {t for t in slug(title).split("-") if len(t) >= 3 and t not in _STOPWORDS}
 
 
 def _leaks_title(clue: str, title: str) -> bool:
-    words = set(re.findall(r"[a-z0-9]+", clue.lower()))
-    return bool(_title_tokens(title) & words)
+    return bool(_title_tokens(title) & {slug(word) for word in re.findall(r"\w+", clue)})
 
 
 def _mask_title(text: str, title: str) -> str:
-    for token in _title_tokens(title):
-        text = re.sub(rf"(?i)\b{re.escape(token)}\b", "▮▮▮", text)
-    return text
+    hidden = _title_tokens(title)
+    return re.sub(r"\w+", lambda m: "▮▮▮" if slug(m.group()) in hidden else m.group(), text)
 
 
 def _fallback_clues(item: Item) -> list[str]:

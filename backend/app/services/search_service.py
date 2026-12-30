@@ -4,8 +4,10 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.cleaning import validate_query
 from app.ai.pipeline import get_pipeline
 from app.core.errors import NotFoundError
+from app.core.rate_limit import charge_search
 from app.domain.categories import CATEGORY_KEYS
 from app.infra import cache
 from app.infra.models import Category, Search, SearchResult
@@ -17,27 +19,34 @@ def run_search(
     db: Session,
     category_key: str,
     query: str,
-    user_id: int | None,
+    user_id: int,
     language: str | None = None,
 ) -> SearchResponse:
     if category_key not in CATEGORY_KEYS:
         raise NotFoundError(f"Unknown category '{category_key}'.")
 
-    response = cache.get_cached(category_key, query, language)
-    if response is None:
-        response = get_pipeline().run(db, category_key, query, language=language)
-        cache.set_cached(category_key, query, response, language)
+    validate_query(query)
 
-    # Always record the search so history reflects every request, cached or not.
-    response.search_id = _persist(db, category_key, query, user_id, response)
-    # Apply crowd feedback every request (cache-independent) so votes take effect now.
+    cached = cache.get_cached(category_key, query, language)
+    if cached is None:
+        charge_search(user_id)
+    response = cached or get_pipeline().run(db, category_key, query, language=language)
+    response.query = query  # a cached one can differ in case and spacing
+    # Cached without votes and search id, which belong to this request. An answer given
+    # without the language model is worth another try, so it isn't cached.
+    reusable = None if cached or response.degraded else response.model_copy(deep=True)
+
     feedback_service.apply_feedback(db, response)
+    _persist(db, category_key, query, user_id, response)
+    if reusable:
+        cache.set_cached(category_key, query, reusable, language)
     return response
 
 
 def _persist(
-    db: Session, category_key: str, query: str, user_id: int | None, response: SearchResponse
-) -> int:
+    db: Session, category_key: str, query: str, user_id: int, response: SearchResponse
+) -> None:
+    """Record the search as the user saw it, for history and sharing."""
     category_id = db.execute(
         select(Category.id).where(Category.key == category_key)
     ).scalar_one()
@@ -45,13 +54,8 @@ def _persist(
     db.add(search)
     db.flush()  # assign search.id before snapshotting/linking rows
     response.search_id = search.id
-    # Snapshot the full response (incl. the free-form hero) for faithful sharing.
     search.response_json = response.model_dump()
     for rank, result in enumerate(response.results):
-        # Free-form (LLM-identified) answers have no catalog item to reference — the
-        # item_id FK would fail — so record only the grounded results in history.
-        if not result.item_id:
-            continue
         db.add(
             SearchResult(
                 search_id=search.id,
@@ -62,7 +66,6 @@ def _persist(
             )
         )
     db.commit()
-    return search.id
 
 
 def _top_result(snapshot: dict | None) -> tuple[str | None, str | None, float | None]:

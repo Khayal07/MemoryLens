@@ -74,6 +74,16 @@ class HybridRetriever:
 
         return [_to_candidate(row_map[item_id], score) for item_id, score in fused[:k]]
 
+    def find_by_title(self, db: Session, category_id: int, title: str) -> Item | None:
+        """A searchable catalog item with this title, ignoring case."""
+        return db.execute(
+            select(Item)
+            .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
+            .where(Item.category_id == category_id, func.lower(Item.title) == title.lower())
+            .order_by(Item.id)
+            .limit(1)
+        ).scalar_one_or_none()
+
     def search_leg(
         self, db: Session, category_id: int, query: str, leg: str, embed_text: str | None = None
     ) -> list[Candidate]:

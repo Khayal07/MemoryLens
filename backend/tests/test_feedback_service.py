@@ -5,6 +5,7 @@ import pytest
 
 from app.core.errors import NotFoundError, ValidationError
 from app.infra.models import Item, ResultFeedback, Search
+from app.schemas.search import ResultItem, SearchResponse
 from app.services import feedback_service
 
 
@@ -83,3 +84,25 @@ def test_missing_item_rejected():
     db = _FakeSession(items={}, searches={})
     with pytest.raises(NotFoundError):
         feedback_service.record_vote(db, user_id=1, search_id=None, item_id=404, vote=1)
+
+
+def _apply(monkeypatch, confidences, scores):
+    results = [
+        ResultItem(item_id=i, title=str(i), description="", confidence=c, metadata={})
+        for i, c in enumerate(confidences, 1)
+    ]
+    response = SearchResponse(query="q", category="movies", results=results)
+    monkeypatch.setattr(feedback_service, "get_item_scores", lambda *_: scores)
+    feedback_service.apply_feedback(None, response)
+    return [r.item_id for r in response.results]
+
+
+def test_without_votes_the_order_is_untouched(monkeypatch):
+    assert _apply(monkeypatch, [50, 80, 60], {}) == [1, 2, 3]
+    assert _apply(monkeypatch, [50, 80, 60], {2: 0}) == [1, 2, 3]
+
+
+def test_votes_move_only_the_item_they_are_for(monkeypatch):
+    assert _apply(monkeypatch, [60, 59, 58], {3: 5}) == [3, 1, 2]
+    assert _apply(monkeypatch, [60, 59, 58], {1: -5}) == [2, 3, 1]
+    assert _apply(monkeypatch, [90, 59, 58], {3: 5}) == [1, 3, 2]

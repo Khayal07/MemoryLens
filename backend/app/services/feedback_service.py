@@ -60,19 +60,20 @@ def get_item_scores(db: Session, item_ids: Sequence[int]) -> dict[int, int]:
 
 
 def apply_feedback(db: Session, response: SearchResponse) -> None:
-    """Nudge grounded results by their net feedback and re-order best-first. Runs on
-    every search (cache hit or miss) so votes take effect immediately. Free-form
-    answers (item_id 0) have no votes and keep their confidence."""
-    grounded_ids = [r.item_id for r in response.results if r.item_id > 0]
-    scores = get_item_scores(db, grounded_ids)
-    if not scores:
-        return
-    for r in response.results:
-        net = scores.get(r.item_id)
-        if net:
-            delta = max(-_MAX_DELTA, min(_MAX_DELTA, net * _VOTE_WEIGHT))
-            r.confidence = round(min(100.0, max(0.0, r.confidence + delta)), 1)
-            if r.breakdown is not None:
-                # Surface the nudge in the confidence breakdown the UI shows.
-                r.breakdown = {**r.breakdown, "feedback": round(delta, 1)}
-    response.results.sort(key=lambda r: r.confidence, reverse=True)
+    """Nudge results by their votes. Only an item with votes can change its place."""
+    results = response.results
+    scores = get_item_scores(db, [r.item_id for r in results])
+    for voted in list(results):
+        net = scores.get(voted.item_id)
+        if not net:
+            continue
+        delta = max(-_MAX_DELTA, min(_MAX_DELTA, net * _VOTE_WEIGHT))
+        voted.breakdown = {**(voted.breakdown or {}), "feedback": delta}
+        voted.confidence = round(min(100.0, max(0.0, voted.confidence + delta)), 1)
+        i = results.index(voted)
+        while delta > 0 and i > 0 and results[i - 1].confidence < voted.confidence:
+            results[i - 1], results[i] = results[i], results[i - 1]
+            i -= 1
+        while delta < 0 and i + 1 < len(results) and results[i + 1].confidence > voted.confidence:
+            results[i + 1], results[i] = results[i], results[i + 1]
+            i += 1

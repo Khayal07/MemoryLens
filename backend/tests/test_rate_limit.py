@@ -6,7 +6,6 @@ import pytest
 import redis
 from starlette.requests import Request
 
-from app.api import deps
 from app.core import rate_limit
 from app.core.errors import RateLimitedError
 
@@ -98,23 +97,13 @@ def test_configured_proxy_header_is_used(monkeypatch):
     assert rate_limit.client_ip(_request()) == "1.2.3.4"
 
 
-class TestSearchBudget:
-    @pytest.fixture(autouse=True)
-    def _settings(self, monkeypatch, no_redis):
-        settings = SimpleNamespace(
-            search_rate_per_min=2, search_daily_quota=100, search_daily_total=3
-        )
-        monkeypatch.setattr(deps, "get_settings", lambda: settings)
-
-    def test_one_user_cannot_burst(self):
-        user = SimpleNamespace(id=1)
-        deps.search_budget(user)
-        deps.search_budget(user)
-        with pytest.raises(RateLimitedError, match="slow down"):
-            deps.search_budget(user)
-
-    def test_many_accounts_share_the_daily_total(self):
-        for user_id in (1, 2, 3):
-            deps.search_budget(SimpleNamespace(id=user_id))
-        with pytest.raises(RateLimitedError, match="search limit for today"):
-            deps.search_budget(SimpleNamespace(id=4))
+def test_accounts_share_a_daily_total(monkeypatch, no_redis):
+    settings = SimpleNamespace(search_daily_quota=2, search_daily_total=3)
+    monkeypatch.setattr(rate_limit, "get_settings", lambda: settings)
+    rate_limit.charge_search(1)
+    rate_limit.charge_search(1)
+    with pytest.raises(RateLimitedError, match="Daily search limit"):
+        rate_limit.charge_search(1)
+    rate_limit.charge_search(2)
+    with pytest.raises(RateLimitedError, match="search limit for today"):
+        rate_limit.charge_search(3)

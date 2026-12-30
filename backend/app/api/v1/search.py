@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Path
 from sqlalchemy.orm import Session
 
 from app.ai.cleaning import QueryError
-from app.api.deps import get_current_user, search_budget
+from app.api.deps import get_current_user, limit_by_user
+from app.core.config import get_settings
 from app.core.errors import ValidationError
 from app.infra.db import get_db
 from app.infra.models import User
@@ -27,7 +28,7 @@ router = APIRouter()
 def search(
     body: SearchRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(search_budget),
+    user: User = Depends(limit_by_user("search", get_settings().search_rate_per_min)),
 ) -> SearchResponse:
     try:
         return search_service.run_search(

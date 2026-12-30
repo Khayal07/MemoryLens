@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.ai.matching import slug
+from app.ai.pipeline import RETRIEVED
 
 EVAL_DIR = Path(__file__).resolve().parent.parent / "eval"
 RESULTS_DIR = EVAL_DIR / "results"
@@ -74,23 +75,20 @@ def missing_titles(cases: list[dict], catalog: dict[str, list[str]]) -> list[str
 
 
 def _retrieve(pipeline, db, category, query: str, args) -> list[str]:
-    retriever = pipeline.retriever
-    keyword_query = embed_text = query
-    if args.song_guess and category.key == "songs":
-        keyword_query, embed_text = pipeline._expand_song(query) or (query, query)
-    elif args.hyde:
-        embed_text = pipeline._expand_query(category, query)
-
-    if args.leg == "hybrid":
-        candidates = retriever.search(
-            db, category.id, keyword_query, k=30, embed_text=embed_text
-        )
+    if args.leg == "hybrid" and args.rerank:
+        candidates = pipeline.find_candidates(db, category, query)
     else:
-        candidates = retriever.search_leg(db, category.id, keyword_query, args.leg, embed_text)
-    if args.rerank:
-        candidates = pipeline.reranker.rerank(
-            query, candidates, top_n=max(args.k, pipeline.rerank_top_n)
-        )
+        keywords, meaning = pipeline.expand(category, query)
+        if args.leg == "hybrid":
+            candidates = pipeline.retriever.search(
+                db, category.id, keywords, k=RETRIEVED, embed_text=meaning
+            )
+        else:
+            candidates = pipeline.retriever.search_leg(
+                db, category.id, keywords, args.leg, meaning
+            )
+        if args.rerank:
+            candidates = pipeline.reranker.rerank(query, candidates, top_n=args.k)
     return [c.title for c in candidates[: args.k]]
 
 
@@ -178,7 +176,6 @@ def _group(cases: list[dict], field: str, k: int) -> dict:
 
 def run(args) -> dict:
     from app.ai.pipeline import get_pipeline
-    from app.core.config import get_settings
 
     path = EVAL_DIR / f"{args.dataset}.json"
     cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
@@ -189,9 +186,14 @@ def run(args) -> dict:
         sys.exit(f"{len(missing)} expected titles are not in the catalog: {missing}")
 
     pipeline = get_pipeline()
+    settings = pipeline.settings
+    if not args.full:  # only the model calls asked for
+        off = {"translate_enabled": False, "song_guess_enabled": args.song_guess}
+        settings = settings.model_copy(update=off)
     if args.hyde:
-        pipeline.hyde_enabled = True
-    settings = get_settings()
+        settings = settings.model_copy(update={"hyde_enabled": True})
+    settings = settings.model_copy(update={"rerank_top_n": max(args.k, settings.rerank_top_n)})
+    pipeline.settings = settings
     started = time.time()
     with ThreadPoolExecutor(args.workers) as pool:
         results = list(pool.map(lambda c: _run_case(pipeline, categories, c, args), cases))
@@ -206,11 +208,11 @@ def run(args) -> dict:
             "mode": "full-pipeline" if args.full else "retrieval",
             "leg": args.leg,
             "rerank": args.rerank,
-            # Which model calls shaped the search. Retrieval mode never translates, so its
-            # Azerbaijani scores show the English-only models on their own.
-            "translate": args.full and settings.translate_enabled,
-            "hyde": args.hyde or (args.full and settings.hyde_enabled),
-            "song_guess": args.song_guess or (args.full and settings.song_guess_enabled),
+            # Retrieval mode never translates, so its Azerbaijani scores show the
+            # English-only models on their own.
+            "translate": settings.translate_enabled,
+            "hyde": settings.hyde_enabled,
+            "song_guess": settings.song_guess_enabled,
             "k": args.k,
             "catalog": {key: len(titles) for key, titles in sorted(catalog.items())},
             "settings": {name: getattr(settings, name) for name in SETTINGS_ECHO},

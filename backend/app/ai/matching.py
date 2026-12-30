@@ -1,8 +1,10 @@
-"""Loose title matching shared by the search pipeline (grey-zone freeform vs grounded
-comparison) and the daily challenge (guess checking)."""
+"""Title comparison, for answers the model names and guesses in the daily challenge."""
 
 import re
 import unicodedata
+
+_ARTICLES = {"the", "a", "an"}
+_FILLER = _ARTICLES | {"of", "and", "in", "on", "to", "for", "with"}
 
 
 def slug(title: str) -> str:
@@ -14,9 +16,31 @@ def slug(title: str) -> str:
     return (re.sub(r"[\W_]+", "-", plain).strip("-") or plain.strip())[:120]
 
 
+def _words(title: str) -> list[str]:
+    words = slug(title).split("-")
+    return words[1:] if len(words) > 1 and words[0] in _ARTICLES else words
+
+
+def _main_title(title: str) -> str:
+    """The part before a subtitle: "Dune: Part Two" and "Dune (2021)" give "Dune"."""
+    return re.split(r": | - | \(", title, maxsplit=1)[0]
+
+
 def same_title(a: str, b: str) -> bool:
-    """Loose title equality: slug-normalize and treat one being contained in the other
-    as a match (so "Hello" ≈ "Hello from the Other Side", but "We Will Rock You" ≠
-    "Don't Stop Believin'")."""
-    sa, sb = slug(a), slug(b)
-    return sa == sb or sa in sb or sb in sa
+    """Equal apart from case, accents, punctuation and a leading article, or one is the
+    other without its subtitle. "Portal" and "Portal 2" are different titles."""
+    words_a, words_b = _words(a), _words(b)
+    return (
+        words_a == words_b
+        or words_a == _words(_main_title(b))
+        or _words(_main_title(a)) == words_b
+    )
+
+
+def is_correct_guess(guess: str, title: str) -> bool:
+    """Players may leave words out ("blair witch"), but have to name most of the title."""
+    if same_title(guess, title):
+        return True
+    guessed = set(_words(guess)) - _FILLER
+    wanted = set(_words(title)) - _FILLER
+    return bool(guessed) and guessed <= wanted and len(guessed) >= 0.6 * len(wanted)

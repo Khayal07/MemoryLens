@@ -50,6 +50,8 @@ class SearchResponse(BaseModel):
     # Akinator mode: ONE follow-up question attached when the grounded match is weak;
     # the client re-searches with the answer folded into the query. None when confident.
     clarifying_question: str | None = None
+    # The language model didn't answer, so these results come from search alone.
+    degraded: bool = False
 
 
 class SearchSummary(BaseModel):

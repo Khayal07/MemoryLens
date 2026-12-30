@@ -1,66 +1,29 @@
-"""Confidence is *computed*, not taken from the model's word. We blend three
-signals so a single over-confident source can't dominate:
+"""How sure a result is, from 0 to 100, as the sum of separate signals:
 
-- the LLM's own rating of the match   (semantic judgement)
-- the cross-encoder rerank score       (sharp relevance, squashed via sigmoid)
-- the hybrid retrieval/fusion score    (did both legs surface it)
+- llm: the model's rating of the match
+- rerank: the cross-encoder's score for (memory, catalog text)
+- retrieval: the fused search rank, relative to the best candidate
 
-The result is a calibrated 0–100 estimate shown to the user as a percentage."""
+The parts are shown to the user, so they always add up to the total. If the model didn't
+answer, the other two are scaled up instead of assuming a rating nobody gave."""
 
 import math
 
-W_LLM = 0.50
-W_RERANK = 0.35
-W_RETRIEVAL = 0.15
+WEIGHTS = {"llm": 50.0, "rerank": 35.0, "retrieval": 15.0}
 
 
-def _sigmoid(x: float) -> float:
-    return 1.0 / (1.0 + math.exp(-x))
-
-
-def _clamp01(x: float) -> float:
-    return max(0.0, min(1.0, x))
-
-
-def _signals(
-    llm_rating: float,
-    rerank_score: float | None,
-    retrieval_score: float,
-    max_retrieval: float,
-) -> tuple[float, float, float]:
-    """Normalize the three raw signals into 0–1 each."""
-    rating = _clamp01(llm_rating)
-    rerank = _sigmoid(rerank_score) if rerank_score is not None else 0.5
-    retrieval = _clamp01(retrieval_score / max_retrieval) if max_retrieval > 0 else 0.0
-    return rating, rerank, retrieval
-
-
-def compute_confidence(
-    llm_rating: float,
-    rerank_score: float | None,
-    retrieval_score: float,
-    max_retrieval: float,
-) -> float:
-    """Blend signals into a 0–100 confidence. `max_retrieval` is the best fusion
-    score among the candidates, used to normalize retrieval into 0–1."""
-    rating, rerank, retrieval = _signals(llm_rating, rerank_score, retrieval_score, max_retrieval)
-    blended = W_LLM * rating + W_RERANK * rerank + W_RETRIEVAL * retrieval
-    return round(_clamp01(blended) * 100.0, 1)
-
-
-def compute_breakdown(
-    llm_rating: float,
-    rerank_score: float | None,
-    retrieval_score: float,
-    max_retrieval: float,
+def score(
+    rating: float | None, rerank_score: float, retrieval_score: float, best_retrieval: float
 ) -> dict[str, float]:
-    """Per-signal contribution to the blended confidence, in percentage points —
-    the same weighted terms compute_confidence sums, kept separate so the UI can
-    show WHY the number is what it is. (Any later feedback nudge is added to the
-    dict under its own key, not folded into these.)"""
-    rating, rerank, retrieval = _signals(llm_rating, rerank_score, retrieval_score, max_retrieval)
-    return {
-        "llm": round(W_LLM * rating * 100.0, 1),
-        "rerank": round(W_RERANK * rerank * 100.0, 1),
-        "retrieval": round(W_RETRIEVAL * retrieval * 100.0, 1),
+    signals = {
+        "rerank": 1.0 / (1.0 + math.exp(-rerank_score)),
+        "retrieval": retrieval_score / best_retrieval if best_retrieval > 0 else 0.0,
     }
+    if rating is not None:
+        signals = {"llm": rating, **signals}
+    scale = 100.0 / sum(WEIGHTS[name] for name in signals)
+    return {name: round(WEIGHTS[name] * value * scale, 1) for name, value in signals.items()}
+
+
+def total(breakdown: dict[str, float]) -> float:
+    return round(min(100.0, max(0.0, sum(breakdown.values()))), 1)

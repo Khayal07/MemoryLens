@@ -1,18 +1,13 @@
-"""Daily challenge: clue parsing/leak-guarding, progress gating, answer hiding,
-guess matching, and deterministic pick — fake DB objects, no Postgres/network."""
+"""Daily challenge: no clue gives the title away, and the pick depends only on the date."""
 
 from datetime import date
 from types import SimpleNamespace
 
-import pytest
-
-from app.ai.matching import same_title
 from app.services.challenge_service import (
     GUESS_LIMIT,
     _fallback_clues,
     _leaks_title,
     _mask_title,
-    _parse_clues,
     _pick_item,
     _to_state,
 )
@@ -55,24 +50,7 @@ class StateDB:
         return _category()
 
 
-# --- clue parsing / leak guard ---------------------------------------------
-
-
-def test_parse_clues_valid():
-    raw = '{"clues": ["one", "two", "three"]}'
-    assert _parse_clues(raw) == ["one", "two", "three"]
-
-
-def test_parse_clues_code_fenced_and_capped():
-    raw = '```json\n{"clues": ["a", "b", "c", "d"]}\n```'
-    assert _parse_clues(raw) == ["a", "b", "c"]
-
-
-def test_parse_clues_garbage_raises():
-    with pytest.raises(ValueError):
-        _parse_clues("not json")
-    with pytest.raises(ValueError):
-        _parse_clues('{"noclues": 1}')
+# --- leak guard ---------------------------------------------
 
 
 def test_leaks_title_detects_title_words():
@@ -83,6 +61,11 @@ def test_leaks_title_detects_title_words():
 def test_leaks_title_ignores_stopwords_and_short_words():
     # "the"/"of" and 2-letter words never count as leaks.
     assert not _leaks_title("One of the best", "The Lord of the Rings")
+
+
+def test_an_accent_does_not_hide_a_leak():
+    assert _leaks_title("Amelie works in a cafe", "Amélie")
+    assert "Amelie" not in _mask_title("Amelie works in a cafe.", "Amélie")
 
 
 def test_mask_title_blocks_answer():
@@ -140,15 +123,6 @@ def test_exhausted_reveals_answer():
     s = _to_state(StateDB(), _challenge(), _attempt(guesses=GUESS_LIMIT), correct=False)
     assert s.finished and not s.solved
     assert s.answer is not None
-
-
-# --- guess matching -----------------------------------------------------------
-
-
-def test_guess_matching_is_fuzzy():
-    assert same_title("blair witch", "The Blair Witch Project")
-    assert same_title("the blair witch project!", "The Blair Witch Project")
-    assert not same_title("The Ring", "The Blair Witch Project")
 
 
 # --- deterministic pick --------------------------------------------------------

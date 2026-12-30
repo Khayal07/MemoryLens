@@ -136,8 +136,11 @@ class LLMClient:
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
             )
-            return data["choices"][0]["message"]["content"]
+            content = data["choices"][0]["message"]["content"]
         except httpx.HTTPError as exc:
             raise LLMError(f"{provider.name} request failed: {exc}") from exc
-        except (KeyError, IndexError) as exc:
-            raise LLMError(f"Unexpected {provider.name} response shape: {exc}") from exc
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+            raise LLMError(f"{provider.name} sent an unexpected response") from exc
+        if not isinstance(content, str) or not content.strip():
+            raise LLMError(f"{provider.name} sent an empty answer")
+        return content

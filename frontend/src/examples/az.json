@@ -1,0 +1,294 @@
+{
+ "movies": {
+  "query": "balaca balığı dalğıc aparır, qorxaq atası onu tapmaq üçün okeanı keçir",
+  "category": "movies",
+  "results": [
+   {
+    "title": "Finding Nemo",
+    "image_url": "https://image.tmdb.org/t/p/w500/eHuGQ10FUzK1mdOY69wF5pGgEf5.jpg",
+    "source_url": "https://www.themoviedb.org/movie/12",
+    "metadata": {
+     "year": "2003",
+     "popularity": 26.142
+    },
+    "reason": "Bu, “balaca balığı dalğıc aparır” və atasının onu axtarmaq üçün okeana çıxması ilə uyğun gəlir: Nemo dalğıc tərəfindən tutulub diş həkiminin akvariumuna aparılır, atası Marlin isə Dory ilə onu tapmağa çalışır. Marlinin narahat və qorxaq təsviri də xatirənizdəki ataya uyğundur; yolda vegetarian köpəkbalıqları və meduzalarla qarşılaşmaları bu filmi digər namizədlərdən fərqləndirir.",
+    "evidence": [
+     {
+      "said": "A little fish is taken by a diver",
+      "found": "Nemo, an adventurous young clownfish, is unexpectedly taken from his Great Barrier Reef home to a dentist's office aquarium.",
+      "closeness": 0.55,
+      "shared": [
+       {
+        "said": "taken",
+        "found": "taken"
+       }
+      ]
+     },
+     {
+      "said": "and his timid father crosses the ocean to find him",
+      "found": "It's up to his worrisome father Marlin and a friendly but forgetful fish Dory to bring Nemo home -- meeting vegetarian sharks, surfer dude turtles, hypnotic jellyfish, hungry seagulls, and more along the way.",
+      "closeness": 0.56,
+      "shared": [
+       {
+        "said": "father",
+        "found": "father"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 1,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "A little fish is taken by a diver, and his timid father crosses the ocean to find him.",
+  "catalog_size": 719
+ },
+ "tv": {
+  "query": "xərçəng olduğunu öyrənən kimya müəllimi keçmiş şagirdi ilə narkotik bişirir",
+  "category": "tv",
+  "results": [
+   {
+    "title": "Breaking Bad",
+    "image_url": "https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+    "source_url": "https://www.themoviedb.org/tv/1396",
+    "metadata": {
+     "year": "2008",
+     "popularity": 149.8152
+    },
+    "reason": "Walter White kimya müəllimidir və xərçəng diaqnozundan sonra keçmiş şagirdi Jesse Pinkmanla metamfetamin istehsalına başlayır. Bu uyğunluq digər namizədlərdən üstündür; serialın hadisələri Albuquerque-də cərəyan edir.",
+    "evidence": [
+     {
+      "said": "A chemistry teacher",
+      "found": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live.",
+      "closeness": 0.6,
+      "shared": [
+       {
+        "said": "chemistry",
+        "found": "chemistry"
+       },
+       {
+        "said": "teacher",
+        "found": "teacher"
+       }
+      ]
+     },
+     {
+      "said": "who learns he has cancer cooks drugs with his former student",
+      "found": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live.",
+      "closeness": 0.59,
+      "shared": [
+       {
+        "said": "cancer",
+        "found": "cancer"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 1,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "A chemistry teacher who learns he has cancer cooks drugs with his former student.",
+  "catalog_size": 796
+ },
+ "songs": {
+  "query": "bütün dərdlərim çox uzaq görünürdü, mahnı dünən haqqındadır",
+  "category": "songs",
+  "results": [
+   {
+    "title": "Yesterday",
+    "image_url": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/1a/19/db/1a19db26-17ad-b986-11a9-f72ac7a6194b/18UMGIM31214.rgb.jpg/600x600bb.jpg",
+    "source_url": "https://musicbrainz.org/",
+    "metadata": {
+     "year": 1965,
+     "genre": "Pop",
+     "artist": "The Beatles"
+    },
+    "reason": "Bu, The Beatles-in “Yesterday” mahnısıdır: “Yesterday” sözləri dünənə və keçmişə həsrəti ifadə edir, “all my troubles seemed so far away” misrası isə dərdlərin çox uzaq görünməsi xatirənizlə üst-üstə düşür. Mahnıda keçmişdə sevginin daha asan olduğu da vurğulanır.",
+    "evidence": [
+     {
+      "said": "All my troubles seemed so far away",
+      "found": "A melancholy ballad about longing for the past, when love was easy, sung by a man missing the way things used to be.",
+      "closeness": 0.53,
+      "shared": []
+     },
+     {
+      "said": "the song is about yesterday",
+      "found": "A melancholy ballad about longing for the past, when love was easy, sung by a man missing the way things used to be.",
+      "closeness": 0.63,
+      "shared": []
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 3,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "All my troubles seemed so far away; the song is about yesterday.",
+  "catalog_size": 46
+ },
+ "books": {
+  "query": "hörümçək donuzu xilas etmək üçün toruna sözlər yazır",
+  "category": "books",
+  "results": [
+   {
+    "title": "Charlotte's Web",
+    "image_url": "https://covers.openlibrary.org/b/id/8461797-M.jpg",
+    "source_url": "https://openlibrary.org/works/OL483391W",
+    "metadata": {
+     "year": 1952,
+     "author": "E. B. White",
+     "subjects": [
+      "Farm life",
+      "Animals",
+      "Juvenile fiction",
+      "Domestic animals",
+      "Fantasy"
+     ]
+    },
+    "reason": "Bu, E. B. White-ın Charlotte's Web romanıdır: hörümçək Charlotte Wilbur adlı donuzu xilas etmək üçün toruna onu tərifləyən sözlər yazır. Məsələn, torunda “Some Pig” yazması fermeri Wilburu kəsməkdən vaz keçirməyə kömək edir.",
+    "evidence": [
+     {
+      "said": "A spider writes words in its web to save a pig",
+      "found": "The novel tells the story of a livestock pig named Wilbur and his friendship with a barn spider named Charlotte.",
+      "closeness": 0.65,
+      "shared": [
+       {
+        "said": "spider",
+        "found": "spider"
+       },
+       {
+        "said": "pig",
+        "found": "pig"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 1,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "A spider writes words in its web to save a pig.",
+  "catalog_size": 362
+ },
+ "games": {
+  "query": "1940-cı illərdə detektiv şübhəlilərin üzünə baxıb yalan danışdıqlarını anlayır",
+  "category": "games",
+  "results": [
+   {
+    "title": "L.A. Noire",
+    "image_url": "https://media.rawg.io/media/games/e2d/e2d3f396b16dded0f841c17c9799a882.jpg",
+    "source_url": "https://rawg.io/games/la-noire",
+    "metadata": {
+     "year": "2011",
+     "genres": [
+      "Action",
+      "Adventure"
+     ]
+    },
+    "reason": "Bu, 1940-cı illərin sonlarında Los-Ancelesdə baş verən detektiv oyunu L.A. Noire-dir: Cole Phelps şahid və şübhəliləri dindirərkən üz ifadələrini və emosiyalarını izləyib yalanı sezə bilir. Digər detektiv oyunlarından fərqli olaraq, oyunun üz animasiyaları bu mexanikanın əsas ipucudur.",
+    "evidence": [
+     {
+      "said": "In the 1940s",
+      "found": "After the end of World War 2 long needed peace has been reached and should be protected, so Cole Phelps, a decorated war veteran, returns to Los Angeles, California to his wife and joining the LAPD.",
+      "closeness": 0.49,
+      "shared": []
+     },
+     {
+      "said": "a detective can tell suspects are lying just by looking at their faces",
+      "found": "Highly detailed facial animation allows players to detect the exact emotion witness or suspect is expressing, and it can become a leading hint in a case.",
+      "closeness": 0.67,
+      "shared": [
+       {
+        "said": "detective",
+        "found": "detect"
+       },
+       {
+        "said": "suspects",
+        "found": "suspect"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 3,
+     "words": 2,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "In the 1940s, a detective can tell suspects are lying just by looking at their faces.",
+  "catalog_size": 300
+ },
+ "actors": {
+  "query": "Matrisdə Neo olan mehriban aktyor, bir filmdə də iti öldürülən qatili oynayır",
+  "category": "actors",
+  "results": [
+   {
+    "title": "Keanu Reeves",
+    "image_url": "https://image.tmdb.org/t/p/w500/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+    "source_url": "https://www.themoviedb.org/person/6384",
+    "metadata": {
+     "known_for": [
+      "The Matrix",
+      "John Wick",
+      "Toy Story 4"
+     ]
+    },
+    "reason": "Neo rolunu Keanu Reeves oynayıb; yaddaşınızdakı mehriban aktyor təsviri də onun ictimai imici ilə uyğun gəlir. İtinin öldürülməsi John Wick-in qisas hekayəsini başladır və bu, digər Matrix aktyorlarından fərqli olaraq onu dəqiq uyğunlaşdırır.",
+    "evidence": [
+     {
+      "said": "The kind actor",
+      "found": "Keanu Charles Reeves is a Canadian actor.",
+      "closeness": 0.58,
+      "shared": [
+       {
+        "said": "actor",
+        "found": "actor"
+       }
+      ]
+     },
+     {
+      "said": "who played Neo in The Matrix also played an assassin whose dog is killed in a movie",
+      "found": "Neo in The Matrix (1999).",
+      "closeness": 0.74,
+      "shared": [
+       {
+        "said": "Neo",
+        "found": "Neo"
+       },
+       {
+        "said": "Matrix",
+        "found": "Matrix"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 3,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": "The kind actor who played Neo in The Matrix also played an assassin whose dog is killed in a movie.",
+  "catalog_size": 500
+ }
+}

@@ -49,10 +49,10 @@ class FakeLLM:
             raise LLMError("provider down")
         return reply if isinstance(reply, str) else json.dumps(reply)
 
-    def complete_json(self, system, user, temperature=0.2, model=None):
+    def complete_json(self, system, user, model=None):
         return self._answer(system, user, model)
 
-    def complete_text(self, system, user, temperature=0.3):
+    def complete_text(self, system, user):
         return self._answer(system, user)
 
     def count(self, kind: str) -> int:
@@ -219,6 +219,19 @@ def test_a_named_title_goes_below_every_surer_match():
     assert [r.title for r in results] == ["Jaws", "Titanic", "Counting Stars"]
 
 
+def test_a_named_title_replaces_the_least_certain_of_a_full_list():
+    found = [candidate(i, f"Film {i}", rerank=1.0 if i == 5 else -9 + i / 10) for i in range(1, 6)]
+    llm = FakeLLM(
+        reason=rated((1, 0.6), (2, 0.55), (3, 0.5), (4, 0.45), (5, 0.4)), name=named(confidence=0.5)
+    )
+    without = search(llm, found, freeform_enabled=False).results
+    results = search(llm, found).results
+    least = min(without, key=lambda r: r.confidence)
+    assert len(results) == 5 and least.confidence < 50
+    assert "Counting Stars" in [r.title for r in results]
+    assert least.title not in [r.title for r in results]
+
+
 def test_a_less_sure_outside_title_goes_below():
     llm = FakeLLM(reason=rated((1, 0.8)), name=named(confidence=0.1))
     assert [r.title for r in search(llm, [candidate()]).results] == ["Titanic", "Counting Stars"]
@@ -316,6 +329,12 @@ def test_another_category_is_suggested():
     assert (out.suggestion.suspected_category, out.suggestion.message) == (
         "songs", "Looks like a song.",
     )  # fmt: skip
+
+
+def test_the_suggestion_survives_ratings_for_made_up_items():
+    out = search(FakeLLM(reason=rated((77, 0.4), mismatch=SONGS)), [candidate()])
+    assert out.suggestion.suspected_category == "songs"
+    assert not out.degraded
 
 
 @pytest.mark.parametrize(

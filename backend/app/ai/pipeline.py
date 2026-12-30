@@ -72,7 +72,9 @@ class SearchPipeline:
 
         reasoned, named, question = self._ask_model(category, memory, candidates, language)
         results = self._grounded_results(memory, candidates, reasoned, language)[:max_results]
-        results = self._add_named(db, category, memory, results, named, language)[:max_results]
+        results = self._add_named(db, category, memory, results, named, language)
+        if len(results) > max_results:  # the named title came on top
+            results.remove(min(results[1:], key=lambda r: r.confidence))
         from_catalog = [r for r in results if r.metadata.get("source") != outside.SOURCE]
         add_evidence(db, self.retriever.embedder, english, from_catalog)
         return SearchResponse(
@@ -149,7 +151,7 @@ class SearchPipeline:
         if reply and reply.matches:
             known = {c.item_id for c in candidates}
             reply.matches = [m for m in reply.matches if m.item_id in known]
-            if not reply.matches:
+            if not reply.matches and not reply.category_mismatch:
                 log.warning("pipeline.bad_reply", expected="Reasoning", error="only unknown ids")
                 return None
         return reply
@@ -161,7 +163,6 @@ class SearchPipeline:
             Identification,
             identify.SYSTEM_PROMPT.format(category=category.display_name),
             identify.build_user_prompt(category.display_name, memory, language),
-            # Matching a lyric to its song takes the stronger model.
             model=self.settings.song_identify_model if category.key == "songs" else "",
         )
 

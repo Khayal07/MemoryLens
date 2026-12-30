@@ -79,7 +79,7 @@ def test_clue_topup_is_positional():
     from app.services.challenge_service import _clues_for
 
     class TwoClueLLM:
-        def complete_json(self, system, user, temperature=0.2):
+        def complete_json(self, system, user):
             return '{"clues": ["cryptic one", "concrete two", "contains blair so dropped"]}'
 
     clues = _clues_for(_item(), llm=TwoClueLLM())

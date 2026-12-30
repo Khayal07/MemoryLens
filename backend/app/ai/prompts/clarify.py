@@ -11,8 +11,10 @@ separates the likely candidates (era, country or language, genre, a plot element
 a person involved, where the user encountered it…).
 
 Rules: one question only, under 15 words, no lists of options, and never mention or \
-suggest any specific title. Write the question in the SAME language the MEMORY is \
-written in (e.g. Azerbaijani memory → Azerbaijani question).
+suggest any specific title. The answer is added to the memory without the question, so ask \
+what, who, where or when, and never something that is answered with yes or no. \
+Write the question in the SAME language the MEMORY is written in \
+(e.g. Azerbaijani memory → Azerbaijani question).
 
 """ + DATA_RULE + """
 

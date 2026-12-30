@@ -10,6 +10,7 @@ from app.infra.models import EMBEDDING_DIM
 
 # bge models recommend this instruction prefix on the *query* side only.
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+BATCH_SIZE = 32
 
 
 class SentenceTransformerEmbedder:
@@ -24,8 +25,17 @@ class SentenceTransformerEmbedder:
         self._lock = Lock()
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        with self._lock:
-            vectors = self._model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
+        vectors = []
+        for start in range(0, len(texts), BATCH_SIZE):
+            # One batch per lock, so ingesting a catalog doesn't hold up searches.
+            with self._lock:
+                vectors.extend(
+                    self._model.encode(
+                        texts[start : start + BATCH_SIZE],
+                        normalize_embeddings=True,
+                        convert_to_numpy=True,
+                    )
+                )
         return [v.tolist() for v in vectors]
 
     def embed_query(self, text: str) -> list[float]:

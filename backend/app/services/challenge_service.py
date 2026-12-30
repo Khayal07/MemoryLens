@@ -18,7 +18,7 @@ from app.ai.llm import LLMError
 from app.ai.llm_output import Clues, LLMOutputError, parse_reply
 from app.ai.matching import FILLER, is_correct_guess, slug
 from app.ai.prompts import challenge as challenge_prompt
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.infra.models import (
     OUTSIDE_PREFIX,
     Category,
@@ -39,14 +39,16 @@ def get_state(db: Session, user_id: int) -> ChallengeState:
     return _to_state(ch, attempt)
 
 
-def submit_guess(db: Session, user_id: int, guess: str) -> ChallengeState:
+def submit_guess(db: Session, user_id: int, number: int, guess: str) -> ChallengeState:
     guess = guess.strip()
     if not guess:
         raise ValidationError("Guess cannot be empty.")
     ch = _get_or_create_today(db)
+    if ch.id != number:
+        raise ConflictError("This challenge is over. There is a new one.")
     attempt = _lock_attempt(db, user_id, ch.id)
     if attempt.solved or attempt.guesses_used >= GUESS_LIMIT:
-        raise ValidationError("Today's challenge is already finished.")
+        raise ConflictError("Today's challenge is already finished.")
 
     attempt.guesses_used += 1
     correct = is_correct_guess(guess, ch.item.title)

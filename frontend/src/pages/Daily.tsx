@@ -1,21 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ErrorNotice, useErrorText } from "../components/Notice";
+import { ErrorNotice, Loading, useErrorText } from "../components/Notice";
 import Poster from "../components/Poster";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
-import { useTitle } from "../lib/hooks";
+import { useOnce, useTitle } from "../lib/hooks";
 import { siteName, webUrl } from "../lib/links";
 import type { DailyState } from "../lib/types";
 
 export default function Daily() {
   const { t } = useI18n();
-  const daily = useQuery({ queryKey: ["daily"], queryFn: api.daily });
+  const daily = useQuery({ queryKey: ["daily"], queryFn: api.daily, refetchOnWindowFocus: true });
   useTitle(t("daily.title"));
   return (
     <>
       <h1>{t("daily.title")}</h1>
-      {daily.isPending && <p className="soft">{t("loading")}</p>}
+      {daily.isPending && <Loading />}
       {daily.isError && <ErrorNotice error={daily.error} retry={() => void daily.refetch()} />}
       {daily.data && <Today day={daily.data} />}
     </>
@@ -32,9 +32,9 @@ function Today({ day }: { day: DailyState }) {
       </p>
       {!day.finished && <p>{t("daily.intro", { limit: day.guess_limit })}</p>}
       <ol className="clues">
-        {day.clues.map((clue) => <li key={clue}>{clue}</li>)}
+        {day.clues.map((clue, i) => <li key={i}>{clue}</li>)}
         {Array.from({ length: hidden }, (_, i) => (
-          <li key={i} className="hidden">{t("daily.hidden")}</li>
+          <li key={`hidden-${i}`} className="hidden">{t("daily.hidden")}</li>
         ))}
       </ol>
       {day.finished ? <Outcome day={day} /> : <Guess day={day} />}
@@ -48,15 +48,18 @@ function Guess({ day }: { day: DailyState }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
   const guess = useMutation({
-    mutationFn: api.guess,
+    mutationFn: (guess: string) => api.guess(day.number, guess),
     onSuccess: (next) => {
       setText("");
       queryClient.setQueryData(["daily"], next);
     },
+    // A new day began, or it was finished in another tab.
+    onError: () => queryClient.invalidateQueries({ queryKey: ["daily"] }),
   });
+  const send = useOnce(guess.mutate);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (text.trim() && !guess.isPending) guess.mutate(text.trim());
+    if (text.trim()) send(text.trim());
   }
   return (
     <form className="inline" onSubmit={submit}>
@@ -72,7 +75,7 @@ function Guess({ day }: { day: DailyState }) {
       </button>
       <p role="status">
         {guess.isError
-          ? errorText(guess.error)
+          ? errorText(guess.error, { conflict: t("daily.stale") })
           : day.correct === false && t("daily.wrong", { left: day.guess_limit - day.guesses_used })}
       </p>
     </form>

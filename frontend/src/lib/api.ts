@@ -181,9 +181,9 @@ export const api = {
 
   daily: () => request<DailyState>("/challenge/today"),
 
-  guess: (guess: string) =>
+  guess: (number: number, guess: string) =>
     request<DailyState>("/challenge/guess", {
       method: "POST",
-      body: JSON.stringify({ guess }),
+      body: JSON.stringify({ number, guess }),
     }),
 };

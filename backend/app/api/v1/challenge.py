@@ -27,4 +27,4 @@ def guess(
     db: Session = Depends(get_db),
     user: User = Depends(player),
 ) -> ChallengeState:
-    return challenge_service.submit_guess(db, user.id, payload.guess)
+    return challenge_service.submit_guess(db, user.id, payload.number, payload.guess)

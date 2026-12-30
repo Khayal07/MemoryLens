@@ -19,7 +19,7 @@ BIG = 2**31
         ("post", "/feedback", {"item_id": 1, "vote": 5}),
         ("post", "/collections", {"name": "nul\x00byte"}),
         ("post", "/collections", {"name": "   "}),
-        ("post", "/challenge/guess", {"guess": "\ud800"}),
+        ("post", "/challenge/guess", {"number": 1, "guess": "\ud800"}),
         ("post", "/search", {"category": "movies", "query": "nul \x00 byte"}),
         ("post", "/search", {"category": "movies", "query": "a film", "language": "xx"}),
         ("get", "/share/%00", None),

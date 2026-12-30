@@ -9,7 +9,6 @@ from app.ai.llm import LLMError
 from app.ai.pipeline import SearchPipeline
 from app.ai.song_guess import SongGuessParseError, parse_song_guess
 
-
 # --- parser ------------------------------------------------------------------
 
 
@@ -97,7 +96,8 @@ def _cat(key):
 
 def test_songs_route_through_guess():
     r, llm = RecordingRetriever(), GuessLLM()
-    _pipeline(r, llm).run(CatDB(_cat("songs")), "songs", "is this the real life is this just fantasy")
+    query = "is this the real life is this just fantasy"
+    _pipeline(r, llm).run(CatDB(_cat("songs")), "songs", query)
     assert llm.json_calls == 1
     call = r.calls[0]
     assert "Bohemian Rhapsody" in call["keyword"] and "Queen" in call["keyword"]

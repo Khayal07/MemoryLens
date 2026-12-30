@@ -7,7 +7,6 @@ import types
 import pytest
 import redis
 from fastapi.security import HTTPAuthorizationCredentials
-from starlette.datastructures import Headers
 from starlette.requests import Request
 
 from app.core import rate_limit

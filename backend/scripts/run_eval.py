@@ -1,11 +1,11 @@
 """Retrieval benchmark: recall@k + MRR over eval/dataset.json.
 
-    docker compose exec api python -m scripts.run_eval                    # baseline (hybrid + rerank)
+    docker compose exec api python -m scripts.run_eval                 # hybrid + rerank
     docker compose exec api python -m scripts.run_eval --no-rerank --label no-rerank
     docker compose exec api python -m scripts.run_eval --leg vector --label vector-only
     docker compose exec api python -m scripts.run_eval --leg keyword --label keyword-only
     docker compose exec api python -m scripts.run_eval --hyde --label hyde   # +1 LLM call/query
-    docker compose exec api python -m scripts.run_eval --full --label full   # full pipeline incl. LLM
+    docker compose exec api python -m scripts.run_eval --full --label full  # whole pipeline
 
 The default mode exercises only the local retrieval stack (embeddings + pgvector +
 tsvector + cross-encoder) — no LLM, no network, free, deterministic. `--hyde` adds the
@@ -21,7 +21,7 @@ variants ("The Last Of Us Remastered") count as hits.
 import argparse
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.ai.types import Candidate
@@ -161,10 +161,7 @@ def run(args) -> dict:
     per_case: list[dict] = []
     started = time.time()
     with SessionLocal() as db:
-        cat_ids = {
-            key: id_
-            for key, id_ in db.execute(select(Category.key, Category.id)).all()
-        }
+        cat_ids = dict(db.execute(select(Category.key, Category.id)).tuples().all())
         for case in cases:
             query, expected = case["query"], case["expected"]
             if pipeline is not None:
@@ -207,7 +204,7 @@ def run(args) -> dict:
     ranks = [c["rank"] for c in per_case]
     summary = {
         "label": args.label,
-        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "config": {
             "mode": "full-pipeline" if args.full else "retrieval",
             "leg": args.leg,
@@ -284,7 +281,7 @@ def main() -> None:
     _print_summary(summary)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out = RESULTS_DIR / f"{stamp}_{args.label}.json"
     out.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nSaved {out.relative_to(EVAL_DIR.parent)}")

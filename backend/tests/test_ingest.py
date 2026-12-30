@@ -69,7 +69,7 @@ def test_tmdb_ranks_movies_by_votes(monkeypatch) -> None:
             pass
 
         def json(self) -> dict:
-            row = {"id": 389, "title": "12 Angry Men", "overview": "A jury.", "poster_path": "/p.jpg"}
+            row = {"id": 389, "title": "12 Angry Men", "overview": "A jury.", "poster_path": "/p"}
             return {"results": [row] if len(calls) == 1 else []}
 
     def fake_get(self, url, params=None):

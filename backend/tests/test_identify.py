@@ -204,7 +204,9 @@ def test_weak_grounded_same_title_promoted_not_duplicated():
     llm = FakeLLM(_identify_payload(title="Counting Stars"))
     p = _pipeline(llm)
     other = _grounded(58.9)  # "Viva la Vida"
-    match = ResultItem(item_id=9, title="Counting Stars", description="rich catalog text", confidence=52.0)
+    match = ResultItem(
+        item_id=9, title="Counting Stars", description="rich catalog text", confidence=52.0
+    )
     out = p._maybe_add_freeform(
         FakeDB(), FakeCategory(), "count the stars", [other, match], max_results=5
     )
@@ -218,7 +220,8 @@ def test_weak_grounded_same_title_promoted_not_duplicated():
 
 
 def test_freeform_description_used_when_present():
-    llm = FakeLLM(_identify_payload(description="A 2013 anthem by OneRepublic about dreaming past money worries."))
+    description = "A 2013 anthem by OneRepublic about dreaming past money worries."
+    llm = FakeLLM(_identify_payload(description=description))
     p = _pipeline(llm)
     out = p._maybe_add_freeform(FakeDB(), FakeCategory(), "count the stars", [], max_results=5)
     assert out[0].description.startswith("A 2013 anthem")

@@ -2,12 +2,11 @@
 cache-key split, and the request schema. No network."""
 
 from app.ai.pipeline import SearchPipeline, _is_language_slip
-from app.ai.prompts.language import language_directive, normalize_language
 from app.ai.prompts import clarify, identify
+from app.ai.prompts.language import language_directive, normalize_language
 from app.ai.prompts.reasoning import build_user_prompt
 from app.infra.cache import _key
 from app.schemas.search import SearchRequest
-
 
 # --- normalize + directive -------------------------------------------------
 

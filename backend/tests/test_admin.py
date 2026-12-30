@@ -9,7 +9,6 @@ from app.api.v1 import admin
 from app.core.errors import NotFoundError, UnauthorizedError
 from app.services import catalog_admin
 
-
 # --- token gate --------------------------------------------------------------
 
 

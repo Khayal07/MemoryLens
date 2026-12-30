@@ -15,8 +15,8 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.cleaning import clean_query, validate_query
 from app.ai.clarify import ClarifyParseError, parse_clarification
+from app.ai.cleaning import clean_query, validate_query
 from app.ai.confidence import compute_breakdown, compute_confidence
 from app.ai.identify import IdentifyParseError, parse_identification
 from app.ai.llm import LLMClient, LLMError
@@ -25,14 +25,14 @@ from app.ai.prompts import clarify, hyde, identify, song_guess, translate
 from app.ai.prompts.language import normalize_language
 from app.ai.prompts.reasoning import SYSTEM_PROMPT, build_user_prompt
 from app.ai.reasoning import LLMReasoning, ReasoningParseError, parse_reasoning
-from app.ai.song_guess import SongGuessParseError, parse_song_guess
 from app.ai.reranker import get_reranker
 from app.ai.retriever import HybridRetriever
+from app.ai.song_guess import SongGuessParseError, parse_song_guess
 from app.ai.types import Candidate
 from app.core.config import get_settings
 from app.domain.categories import CATEGORY_KEYS
-from app.infra.models import Category, Item
 from app.infra.itunes import fetch_song_cover
+from app.infra.models import Category, Item
 from app.infra.omdb import fetch_poster
 from app.infra.openlibrary import fetch_book_cover
 from app.infra.rawg import fetch_game_image
@@ -199,7 +199,9 @@ class SearchPipeline:
 
         if not candidates:
             # Nothing in the catalog resembled the memory — let the LLM name it.
-            results = self._maybe_add_freeform(db, category, cleaned, [], max_results, language=language)
+            results = self._maybe_add_freeform(
+                db, category, cleaned, [], max_results, language=language
+            )
             return SearchResponse(
                 query=query,
                 category=category_key,
@@ -376,7 +378,9 @@ class SearchPipeline:
             return not (grounded is not None and _same_title(best.title, grounded.title))
         return best.confidence < self.clarify_floor
 
-    def _clarify_question(self, category, query: str, titles: list[str], language=None) -> str | None:
+    def _clarify_question(
+        self, category, query: str, titles: list[str], language=None
+    ) -> str | None:
         """The LLM half of clarify: write ONE question given the candidate titles. Best-
         effort — any LLM failure, an empty question, or a language slip drops the feature."""
         try:
@@ -461,14 +465,18 @@ class SearchPipeline:
             log.warning("pipeline.identify_failed", error=str(exc))
             return None
 
-    def _identify_freeform(self, db: Session, category, query: str, language=None) -> ResultItem | None:
+    def _identify_freeform(
+        self, db: Session, category, query: str, language=None
+    ) -> ResultItem | None:
         """Ungrounded identification (LLM name → materialized catalog row). Thin wrapper
         kept for direct callers/tests: identify then build."""
         return self._build_freeform_item(
             db, category, query, self._identify_llm(category, query, language), language
         )
 
-    def _build_freeform_item(self, db: Session, category, query: str, ident, language=None) -> ResultItem | None:
+    def _build_freeform_item(
+        self, db: Session, category, query: str, ident, language=None
+    ) -> ResultItem | None:
         """Turn a parsed identification into a saveable result: fetch cover art, materialize
         a lightweight catalog row (no embedding, so it stays out of retrieval) for a real
         item_id the UI can save/vote on, and build the ResultItem. Runs on the main thread

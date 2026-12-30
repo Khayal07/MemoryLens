@@ -1,7 +1,7 @@
 """Usage analytics: aggregate global stats over searches, results and feedback.
 Read-only; no per-user scoping (any signed-in user sees the same overview)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,7 +12,7 @@ from app.schemas.analytics import AnalyticsOverview, LabelCount
 
 def overview(db: Session) -> AnalyticsOverview:
     total = db.execute(select(func.count(Search.id))).scalar_one()
-    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    week_ago = datetime.now(UTC) - timedelta(days=7)
     last_7d = db.execute(
         select(func.count(Search.id)).where(Search.created_at >= week_ago)
     ).scalar_one()

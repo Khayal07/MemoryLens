@@ -1,4 +1,4 @@
-"""Live OpenLibrary adapter (books) — keyless. Pulls highly-rated works across a
+"""Live OpenLibrary adapter (books) — keyless. Pulls the most-read works across a
 spread of popular subjects and builds an embedding-friendly description from the
 first sentence + subjects, since memory fragments are usually about plot/themes."""
 
@@ -43,7 +43,7 @@ class OpenLibraryAdapter:
                     params={
                         "subject": subject,
                         "limit": per_subject,
-                        "sort": "rating",
+                        "sort": "readinglog",
                         "fields": FIELDS,
                     },
                 )

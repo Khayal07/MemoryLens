@@ -99,6 +99,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   ) {
     const refreshed = await refreshTokens();
     if (refreshed) resp = await doFetch(refreshed.access_token);
+    else if (getTokens()) throw new ApiError(503, "unavailable", "Can't reach the server.");
   }
 
   if (resp.status === 204) return undefined as T;

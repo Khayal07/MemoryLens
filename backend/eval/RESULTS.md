@@ -5,8 +5,8 @@
 | File | Queries | Used for |
 |---|---|---|
 | `dataset.json` | 48 English, 8 per category | The original set. The app was developed against it. |
-| `tuning.json` | 96 English, 16 per category | Choosing between changes. Titles were drawn at random from the catalog, the queries were written without looking at its texts. |
-| `heldout.json` | 48 English, 12 Azerbaijani | Checking the result. Looked at a few times during the work, never used to decide. |
+| `tuning.json` | 96 English, 16 per category | Choosing between the later changes. The first ones, the new catalog texts among them, were chosen on `dataset`. Titles were drawn at random from the catalog, the queries were written without looking at its texts. |
+| `heldout.json` | 48 English, 12 Azerbaijani | Checking the result. No change was chosen because of it, but it was looked at a few times. |
 
 A hit needs the exact title, or an alias listed with the query. Until December 2026 any title
 that contained the other counted, so "Avengers: Infinity War" passed for "The Avengers".
@@ -43,12 +43,13 @@ Held-out by language, recall@1:
 With the same model the current code loses one more Azerbaijani query than the first version.
 That is one query, but it is there.
 
-The misses that remain with `gpt-6-luna`: "Money Heist" was named by its original title, one
-book on the held-out set, one actor on the tuning set.
+The misses that remain with `gpt-6-luna`: the model said "La casa de papel" for "Money Heist"
+and "Nineteen Eighty-Four" for "1984", so its answer stood above the right entry. The third is
+an actor on the tuning set.
 
 **What these numbers don't say.** The queries describe well-known titles, and a strong model
-knows most of them by heart. In 14 of the 48 `dataset` queries the search alone missed and the
-model's knowledge led to the entry.
+knows most of them by heart. In 14 of the 48 `dataset` queries the search alone didn't put the
+right title first (in 8 it wasn't among the first five), and the model did.
 
 ## The search alone
 
@@ -77,10 +78,11 @@ What each part adds, current code, recall@1 / MRR:
 
 - **Better catalog text.** Actors had only a biography, books often only a list of subjects.
   Now actors have their roles and the plots of their known films, books their description.
-  This gave most of the gain: nothing can match a text that isn't there.
+  This gave most of the gain of the search: nothing can match a text that isn't there.
 - **The artist in the text the reranker reads.** Songs in first place went from 17 to 20 of 24.
-- **Naming a title only moves an entry up, it no longer replaces it.** The first version
-  showed the model's own answer above the right entry.
+- **If the catalog has the title the model named, that entry moves up.** The first version often
+  showed the model's own answer above it. It still goes wrong for other forms of a title, as in
+  the two misses above.
 - **`gpt-6-luna`** for all steps, cheaper than `gpt-4o-mini` and better in Azerbaijani.
 
 ## What was tried and rejected
@@ -105,7 +107,8 @@ docker compose exec api python -m scripts.run_eval --dataset dataset --full     
 ```
 
 This needs the full catalog. If an expected title is missing from yours, the run stops and lists
-it. Each run is saved in `results/`, one file with every query and what was found.
+it. That can happen with actors, because TMDB's list of popular people changes every day. Each
+run is saved in `results/`, one file with the id of every query, its place and the titles found.
 
 ## Older numbers
 

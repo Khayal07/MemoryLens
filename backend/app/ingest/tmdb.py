@@ -13,11 +13,22 @@ from app.ingest.base import NormalizedItem
 TMDB_BASE = "https://api.themoviedb.org/3"
 IMG_BASE = "https://image.tmdb.org/t/p/w500"
 
-# How each category maps onto TMDB's "popular" endpoints + field names.
+# Movies and TV are ranked by all-time vote count: "popular" changes daily, so classics
+# drop out of the catalog between ingests. People have no vote count.
 _CONFIG = {
-    "movies": {"path": "/movie/popular", "title": "title", "date": "release_date"},
-    "tv": {"path": "/tv/popular", "title": "name", "date": "first_air_date"},
-    "actors": {"path": "/person/popular", "title": "name", "date": None},
+    "movies": {
+        "path": "/discover/movie",
+        "sort_by": "vote_count.desc",
+        "title": "title",
+        "date": "release_date",
+    },
+    "tv": {
+        "path": "/discover/tv",
+        "sort_by": "vote_count.desc",
+        "title": "name",
+        "date": "first_air_date",
+    },
+    "actors": {"path": "/person/popular", "sort_by": None, "title": "name", "date": None},
 }
 
 # TMDB category → OMDb `type` for the poster fallback (person has no OMDb equivalent).
@@ -35,13 +46,15 @@ class TMDBAdapter:
     def fetch(self, limit: int = 200) -> Iterable[NormalizedItem]:
         if not self._key:
             raise RuntimeError("TMDB_API_KEY is not set")
+        params = {"api_key": self._key}
+        if self._cfg["sort_by"]:
+            params["sort_by"] = self._cfg["sort_by"]
         fetched = 0
         page = 1
         with httpx.Client(timeout=20.0) as client:
             while fetched < limit:
                 resp = client.get(
-                    f"{TMDB_BASE}{self._cfg['path']}",
-                    params={"api_key": self._key, "page": page},
+                    f"{TMDB_BASE}{self._cfg['path']}", params={**params, "page": page}
                 )
                 resp.raise_for_status()
                 results = resp.json().get("results", [])

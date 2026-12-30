@@ -1,4 +1,4 @@
-"""Ingestion tests that need no network and no torch — they exercise fixture
+"""Ingestion tests that need no network and no local models — they exercise fixture
 loading, normalization and adapter selection only."""
 
 import pytest

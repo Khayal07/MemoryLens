@@ -8,5 +8,6 @@ venv/
 htmlcov/
 tests/
 build/
+models/
 *.egg-info/
 .env

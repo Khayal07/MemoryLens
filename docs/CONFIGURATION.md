@@ -75,13 +75,14 @@ Books and song covers need no key.
 
 ## Local models
 
-| Variable | Default |
-|---|---|
-| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` (384 numbers) |
-| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L6-v2` |
+| Variable | Default | Effect |
+|---|---|---|
+| `MODEL_DIR` | `models`, in the image `/opt/models` | Folder with the files of both models. |
 
-Another `EMBEDDING_MODEL` needs the matching `EMBEDDING_DIM` in `backend/app/infra/models.py`, a
-migration of the vector column if the size differs, and the whole catalog loaded again.
+Which models these are, their exact versions and checksums are in
+`backend/scripts/fetch_models.py`. It runs while the image is built, so the app itself downloads
+nothing. After a change of the embedding model the whole catalog has to be loaded again, and
+another vector size also needs a migration and `EMBEDDING_DIM` in `backend/app/infra/models.py`.
 
 ## App
 

@@ -59,9 +59,8 @@ class Settings(BaseSettings):
     # admin surface entirely (fail closed) — it must be set to seed a prod catalog.
     admin_token: str = ""
 
-    # Local AI models
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
-    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    # Folder with the two local models, filled by scripts/fetch_models.py
+    model_dir: str = "models"
 
     # Retrieval tuning
     rrf_vector_weight: float = 1.0

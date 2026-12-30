@@ -1,14 +1,17 @@
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    MODEL_DIR=/opt/models
+
+# Outside /app, which docker-compose.yml covers with the source folder.
+COPY scripts/fetch_models.py /tmp/
+RUN python /tmp/fetch_models.py "$MODEL_DIR"
 
 WORKDIR /app
 
 COPY pyproject.toml ./
-# CPU wheels: the default torch build drags in several GB of CUDA libraries.
-RUN pip install --no-cache-dir --upgrade pip setuptools \
- && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install --no-cache-dir --upgrade pip \
  && pip install --no-cache-dir ".[ai]"
 
 COPY . .

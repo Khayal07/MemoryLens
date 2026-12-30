@@ -28,14 +28,14 @@ from pathlib import Path
 
 from app.ai.matching import slug
 from app.ai.pipeline import RETRIEVED
+from scripts.fetch_models import MODELS
 
 EVAL_DIR = Path(__file__).resolve().parent.parent / "eval"
 RESULTS_DIR = EVAL_DIR / "results"
 SETTINGS_ECHO = (
-    "openai_model", "song_identify_model", "embedding_model", "reranker_model",
-    "rrf_vector_weight", "rrf_keyword_weight", "rerank_top_n", "hyde_enabled",
-    "translate_enabled", "freeform_enabled", "freeform_confidence_floor",
-    "freeform_grey_margin", "song_guess_enabled",
+    "openai_model", "song_identify_model", "rrf_vector_weight", "rrf_keyword_weight",
+    "rerank_top_n", "hyde_enabled", "translate_enabled", "freeform_enabled",
+    "freeform_confidence_floor", "freeform_grey_margin", "song_guess_enabled",
 )  # fmt: skip
 # USD per million tokens (input, output), OpenAI list prices.
 PRICES = {"gpt-6-luna": (0.10, 0.50), "gpt-4o-mini": (0.15, 0.60)}
@@ -217,6 +217,7 @@ def run(args) -> dict:
             "k": args.k,
             "catalog": {key: len(titles) for key, titles in sorted(catalog.items())},
             "settings": {name: getattr(settings, name) for name in SETTINGS_ECHO},
+            "models": {name: f"{m['repo']}@{m['revision'][:7]}" for name, m in MODELS.items()},
         },
         "metrics": _metrics(results, args.k),
         "by_language": _group(results, "lang", args.k),

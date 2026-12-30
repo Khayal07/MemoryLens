@@ -330,5 +330,4 @@ def _place_for(result: ResultItem, results: list[ResultItem]) -> int:
 def get_pipeline() -> SearchPipeline:
     """The shared pipeline. The local models load on first use."""
     settings = get_settings()
-    reranker = CrossEncoderReranker(settings.reranker_model)
-    return SearchPipeline(HybridRetriever(), reranker, LLMClient(), settings)
+    return SearchPipeline(HybridRetriever(), CrossEncoderReranker(), LLMClient(), settings)

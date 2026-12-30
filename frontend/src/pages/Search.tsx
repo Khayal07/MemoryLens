@@ -23,14 +23,16 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const arrival = (useLocation().state ?? {}) as Arrival;
+  const { pathname, state } = useLocation();
+  const arrival = (state ?? {}) as Arrival;
   const [text, setText] = useState(answer?.query ?? arrival.search?.query ?? "");
   const [category, setCategory] = useState<Category>(
     answer?.category ?? arrival.search?.category ?? "movies",
   );
   useTitle(answer?.results[0]?.title);
 
-  // An answer that arrives after the user went to another page must not pull them back.
+  // An answer that arrives after the user went to another page must not pull them back. The
+  // address changes at the click, this page stays until the next one has loaded.
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -46,7 +48,9 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
       for (const key of ["history", "map", "usage"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
-      if (here.current) void navigate(`/searches/${found.search_id}`, { state: { fresh: true } });
+      if (here.current && window.location.pathname === pathname) {
+        void navigate(`/searches/${found.search_id}`, { state: { fresh: true } });
+      }
     },
     onError: (error, asked) => {
       // The search goes on after signing in again.

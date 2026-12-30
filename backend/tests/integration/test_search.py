@@ -216,6 +216,16 @@ def test_no_text_means_no_evidence(db):
 # --- the map -----------------------------------------------------------------------------
 
 
+def test_the_map_shows_only_the_best_match_of_a_search(
+    client, sign_up, add_item, use_pipeline, cached
+):
+    auth = sign_up("alice@example.com")
+    use_pipeline(add_item("Dune", "tmdb:1"), add_item("Arrakis", "tmdb:2"))
+    _search(client, auth)
+    nodes = client.get("/api/v1/constellation", headers=auth).json()["nodes"]
+    assert [(n["title"], n["seen_count"]) for n in nodes] == [("Dune", 1)]
+
+
 def test_saved_items_stay_on_the_map_after_many_searches(
     client, sign_up, add_item, add_search, monkeypatch
 ):

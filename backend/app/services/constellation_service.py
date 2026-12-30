@@ -1,4 +1,4 @@
-"""Constellation: every item the user has found (search history) or saved
+"""Constellation: every item the user has found (the best match of a search) or saved
 (collections) as nodes, linked by pgvector cosine similarity. Free-form gpt:* rows
 have no embedding, so they float unlinked — included on purpose: they're real finds,
 just not verifiable against catalog vectors."""
@@ -35,13 +35,13 @@ def build(db: Session, user_id: int) -> ConstellationResponse:
 
 
 def _collect_nodes(db: Session, user_id: int) -> list[ConstellationNode]:
-    # Items surfaced by the user's searches, most-seen first.
+    # The best match of each search, most-seen first. The rest are mostly wrong guesses.
     searched = db.execute(
         select(Item, Category.key, func.count(SearchResult.id).label("seen"))
         .join(SearchResult, SearchResult.item_id == Item.id)
         .join(Search, Search.id == SearchResult.search_id)
         .join(Category, Category.id == Item.category_id)
-        .where(Search.user_id == user_id)
+        .where(Search.user_id == user_id, SearchResult.rank == 0)
         .group_by(Item.id, Category.key)
         .order_by(func.count(SearchResult.id).desc(), Item.id.desc())
         .limit(_MAX_NODES)

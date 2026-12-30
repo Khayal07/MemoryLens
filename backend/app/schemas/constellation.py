@@ -9,7 +9,7 @@ class ConstellationNode(BaseModel):
     category: str
     image_url: str | None = None
     source_url: str | None = None
-    # How many of the user's searches surfaced this item (saved-only items → 1).
+    # How many of the user's searches found this item (saved-only items: 1).
     seen_count: int = 1
 
 

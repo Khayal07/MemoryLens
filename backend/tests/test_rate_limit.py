@@ -1,147 +1,120 @@
-"""Unit tests for the identity resolution + limiter/quota dependencies.
+"""Request limits: Redis counting, the in-process fallback, and whose address counts."""
 
-Redis is faked so the tests are network-free and deterministic."""
-
-import types
+from types import SimpleNamespace
 
 import pytest
 import redis
-from fastapi.security import HTTPAuthorizationCredentials
 from starlette.requests import Request
 
+from app.api import deps
 from app.core import rate_limit
 from app.core.errors import RateLimitedError
-from app.core.security import create_access_token, create_refresh_token
 
 
-def _request(headers: dict | None = None, client_host: str | None = "1.2.3.4") -> Request:
-    raw = [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
-    scope = {
-        "type": "http",
-        "method": "POST",
-        "path": "/api/v1/search",
-        "headers": raw,
-        "client": (client_host, 12345) if client_host else None,
-    }
-    return Request(scope)
+class FakeRedis:
+    """Just enough of SET NX EX + INCR in a pipeline."""
 
-
-class _FakeRedis:
-    """Minimal INCR/EXPIRE counter; raise_on set makes calls fail (fail-open test)."""
-
-    def __init__(self, raise_error: bool = False) -> None:
+    def __init__(self, down: bool = False) -> None:
         self.counts: dict[str, int] = {}
-        self.expiries: dict[str, int] = {}
-        self.raise_error = raise_error
+        self.ttls: dict[str, int] = {}
+        self.down = down
 
-    def incr(self, key: str) -> int:
-        if self.raise_error:
-            raise redis.RedisError("down")
-        self.counts[key] = self.counts.get(key, 0) + 1
-        return self.counts[key]
+    def pipeline(self):
+        return self
 
-    def expire(self, key: str, ttl: int) -> None:
-        self.expiries[key] = ttl
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def set(self, key, value, ex, nx):
+        self.key = key
+        if key not in self.counts:
+            self.counts[key], self.ttls[key] = value, ex
+
+    def incr(self, key):
+        self.counts[key] += 1
+
+    def execute(self):
+        if self.down:
+            raise redis.ConnectionError("down")
+        return [True, self.counts[self.key]]
 
 
 @pytest.fixture
 def fake_redis(monkeypatch):
-    fake = _FakeRedis()
+    fake = FakeRedis()
     monkeypatch.setattr(rate_limit, "get_redis", lambda: fake)
     return fake
 
 
-# --- identity resolution -----------------------------------------------------------
+def _request(headers: dict | None = None) -> Request:
+    raw = [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
+    return Request({"type": "http", "headers": raw, "client": ("1.2.3.4", 1)})
 
 
-class TestIdentity:
-    def test_valid_access_token_keys_by_user(self):
-        token = create_access_token(42)
-        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-        assert rate_limit._identity(_request(), creds) == "user:42"
-
-    def test_no_token_falls_back_to_ip(self):
-        assert rate_limit._identity(_request(), None) == "ip:1.2.3.4"
-
-    def test_refresh_token_is_not_accepted_as_identity(self):
-        # Only an access token identifies a user; a refresh token falls back to IP.
-        token = create_refresh_token(7)
-        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-        assert rate_limit._identity(_request(), creds) == "ip:1.2.3.4"
-
-    def test_garbage_token_falls_back_to_ip(self):
-        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="not.a.jwt")
-        assert rate_limit._identity(_request(), creds) == "ip:1.2.3.4"
+def test_blocks_after_the_limit_and_sets_a_ttl(fake_redis):
+    for _ in range(3):
+        rate_limit.hit("k", limit=3, window_seconds=60)
+    with pytest.raises(RateLimitedError):
+        rate_limit.hit("k", limit=3, window_seconds=60)
+    assert fake_redis.ttls == {"k": 60}
 
 
-class TestClientIp:
-    def test_prefers_first_forwarded_hop(self):
-        req = _request({"x-forwarded-for": "9.9.9.9, 10.0.0.1"}, client_host="10.0.0.1")
-        assert rate_limit._client_ip(req) == "9.9.9.9"
-
-    def test_falls_back_to_socket_peer(self):
-        assert rate_limit._client_ip(_request()) == "1.2.3.4"
-
-    def test_unknown_when_no_client(self):
-        assert rate_limit._client_ip(_request(client_host=None)) == "unknown"
+def test_keys_are_independent(fake_redis):
+    rate_limit.hit("a", limit=1, window_seconds=60)
+    rate_limit.hit("b", limit=1, window_seconds=60)
+    with pytest.raises(RateLimitedError):
+        rate_limit.hit("a", limit=1, window_seconds=60)
 
 
-# --- limiters ----------------------------------------------------------------------
+def test_still_limits_when_redis_is_down(monkeypatch):
+    monkeypatch.setattr(rate_limit, "get_redis", lambda: FakeRedis(down=True))
+    rate_limit.hit("k", limit=2, window_seconds=60)
+    rate_limit.hit("k", limit=2, window_seconds=60)
+    with pytest.raises(RateLimitedError):
+        rate_limit.hit("k", limit=2, window_seconds=60)
 
 
-class TestUserRateLimiter:
-    def test_allows_up_to_limit_then_blocks(self, fake_redis):
-        dep = rate_limit.user_rate_limiter("search", limit=2)
-        req = _request()
-        dep(req, None)  # 1
-        dep(req, None)  # 2
-        with pytest.raises(RateLimitedError):
-            dep(req, None)  # 3 → over
-
-    def test_separate_users_have_separate_buckets(self, fake_redis):
-        dep = rate_limit.user_rate_limiter("search", limit=1)
-        a = HTTPAuthorizationCredentials(scheme="Bearer", credentials=create_access_token(1))
-        b = HTTPAuthorizationCredentials(scheme="Bearer", credentials=create_access_token(2))
-        dep(_request(), a)  # user 1, first — ok
-        dep(_request(), b)  # user 2, first — ok (independent)
-        with pytest.raises(RateLimitedError):
-            dep(_request(), a)  # user 1, second — over
-
-    def test_first_call_sets_ttl(self, fake_redis):
-        rate_limit.user_rate_limiter("search", limit=5)(_request(), None)
-        assert any(k.startswith("rl:search:") for k in fake_redis.expiries)
-
-    def test_fails_open_when_redis_down(self, monkeypatch):
-        monkeypatch.setattr(rate_limit, "get_redis", lambda: _FakeRedis(raise_error=True))
-        # Should NOT raise even far past any limit — availability over strictness.
-        rate_limit.user_rate_limiter("search", limit=1)(_request(), None)
+def test_local_window_expires(monkeypatch, no_redis):
+    clock = SimpleNamespace(now=100.0)
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: clock.now)
+    rate_limit.hit("k", limit=1, window_seconds=60)
+    clock.now += 61
+    rate_limit.hit("k", limit=1, window_seconds=60)
 
 
-class TestDailyQuota:
-    def test_blocks_past_daily_cap(self, fake_redis):
-        dep = rate_limit.daily_quota("search", limit=3)
-        req = _request()
-        for _ in range(3):
-            dep(req, None)
-        with pytest.raises(RateLimitedError):
-            dep(req, None)
-
-    def test_quota_key_is_day_scoped(self, fake_redis):
-        rate_limit.daily_quota("search", limit=10)(_request(), None)
-        assert any(k.startswith("q:search:ip:1.2.3.4:") for k in fake_redis.counts)
-
-    def test_fails_open_when_redis_down(self, monkeypatch):
-        monkeypatch.setattr(rate_limit, "get_redis", lambda: _FakeRedis(raise_error=True))
-        rate_limit.daily_quota("search", limit=1)(_request(), None)
+def test_forwarded_headers_from_the_caller_are_ignored():
+    spoofed = _request({"x-forwarded-for": "9.9.9.9", "x-real-ip": "9.9.9.9"})
+    assert rate_limit.client_ip(spoofed) == "1.2.3.4"
 
 
-def test_seconds_until_midnight_is_positive_and_within_a_day():
-    secs = rate_limit._seconds_until_utc_midnight()
-    assert 0 < secs <= 86400
+def test_configured_proxy_header_is_used(monkeypatch):
+    settings = SimpleNamespace(client_ip_header="x-real-ip")
+    monkeypatch.setattr(rate_limit, "get_settings", lambda: settings)
+    request = _request({"x-real-ip": "5.6.7.8", "x-forwarded-for": "9.9.9.9"})
+    assert rate_limit.client_ip(request) == "5.6.7.8"
+    assert rate_limit.client_ip(_request()) == "1.2.3.4"
 
 
-# Keep the module importable surface stable for callers.
-def test_public_dependencies_are_callables():
-    assert isinstance(rate_limit.rate_limiter("x", 1), types.FunctionType)
-    assert isinstance(rate_limit.user_rate_limiter("x", 1), types.FunctionType)
-    assert isinstance(rate_limit.daily_quota("x", 1), types.FunctionType)
+class TestSearchBudget:
+    @pytest.fixture(autouse=True)
+    def _settings(self, monkeypatch, no_redis):
+        settings = SimpleNamespace(
+            search_rate_per_min=2, search_daily_quota=100, search_daily_total=3
+        )
+        monkeypatch.setattr(deps, "get_settings", lambda: settings)
+
+    def test_one_user_cannot_burst(self):
+        user = SimpleNamespace(id=1)
+        deps.search_budget(user)
+        deps.search_budget(user)
+        with pytest.raises(RateLimitedError, match="slow down"):
+            deps.search_budget(user)
+
+    def test_many_accounts_share_the_daily_total(self):
+        for user_id in (1, 2, 3):
+            deps.search_budget(SimpleNamespace(id=user_id))
+        with pytest.raises(RateLimitedError, match="search limit for today"):
+            deps.search_budget(SimpleNamespace(id=4))

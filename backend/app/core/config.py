@@ -11,7 +11,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    env: str = "development"
+    # Anything but "development" is treated as production, including a missing value.
+    env: str = "production"
     cors_origins: str = "http://localhost:5173"
 
     # OpenAI (primary LLM reasoning)
@@ -44,10 +45,13 @@ class Settings(BaseSettings):
     jwt_access_ttl_min: int = 15
     jwt_refresh_ttl_days: int = 7
 
-    # Abuse / cost controls on the paid LLM search. `search_rate_per_min` paces
-    # bursts; `search_daily_quota` is a hard per-user ceiling (see core/rate_limit).
+    # Limits on the paid search: per user and minute, per user and day, per day in total.
     search_rate_per_min: int = 10
     search_daily_quota: int = 50
+    search_daily_total: int = 1000
+    # Header in which our own reverse proxy sends the client address, e.g. "x-real-ip".
+    # Blank means the socket peer. Set it only if the proxy overwrites that header.
+    client_ip_header: str = ""
     # Shared secret guarding /metrics in production (sent as X-Metrics-Token). Blank
     # in development leaves the endpoint open for local Prometheus scraping.
     metrics_token: str = ""

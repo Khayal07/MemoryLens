@@ -16,6 +16,12 @@ def test_prod_rejects_default_secret():
         Settings(env="production", jwt_secret=_INSECURE_JWT_DEFAULT)
 
 
+def test_missing_env_counts_as_production(monkeypatch):
+    monkeypatch.delenv("ENV")
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(_env_file=None, jwt_secret=_INSECURE_JWT_DEFAULT)
+
+
 def test_prod_rejects_empty_secret():
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(env="production", jwt_secret="")
@@ -25,9 +31,3 @@ def test_prod_accepts_strong_secret():
     s = Settings(env="production", jwt_secret="a" * 64)
     assert s.is_production is True
     assert s.jwt_secret == "a" * 64
-
-
-def test_search_cost_controls_have_defaults():
-    s = Settings(env="development")
-    assert s.search_rate_per_min == 10
-    assert s.search_daily_quota == 50

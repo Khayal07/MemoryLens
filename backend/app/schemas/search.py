@@ -3,16 +3,18 @@ result is the best match; the rest are alternatives. `suggestion` carries the so
 category-mismatch nudge (never an automatic switch)."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import SafeText
+
 
 class SearchRequest(BaseModel):
-    category: str
-    query: str = Field(min_length=3, max_length=1000)
-    # The UI's active language: answers (reason/description/clarify) come back in it.
-    # "az" | "en"; anything else (or omitted) ⇒ auto-detect from the memory.
-    language: str | None = None
+    category: str = Field(max_length=32)
+    query: SafeText = Field(min_length=3, max_length=1000)
+    # The language answers come back in. Omitted: the language of the memory.
+    language: Literal["az", "en"] | None = None
 
 
 class ResultItem(BaseModel):

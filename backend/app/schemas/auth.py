@@ -2,19 +2,21 @@
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.schemas.common import SafeText
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: SafeText = Field(min_length=8, max_length=128)
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: SafeText = Field(max_length=128)
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(max_length=2048)
 
 
 class TokenResponse(BaseModel):

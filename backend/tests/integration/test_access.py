@@ -1,5 +1,8 @@
 """One user must never read or change what belongs to another."""
 
+from app.infra.models import Search
+from app.services.catalog_admin import catalog_stats
+
 
 def _user_id(client, auth) -> int:
     return client.get("/api/v1/auth/me", headers=auth).json()["id"]
@@ -31,6 +34,79 @@ def test_collections_are_private(client, sign_up, add_item):
     assert client.post(f"{path}/items", json={"item_id": item}, headers=bob).status_code == 404
     assert client.delete(path, headers=bob).status_code == 404
     assert client.get("/api/v1/collections", headers=alice).json()[0]["name"] == "Mine"
+
+
+def test_a_collection_name_is_taken_once(client, sign_up):
+    alice, bob = sign_up("alice@example.com"), sign_up("bob@example.com")
+
+    def create(name, user):
+        return client.post("/api/v1/collections", json={"name": name}, headers=user)
+
+    first, second = create(" Mine ", alice).json(), create("Other", alice).json()
+    assert first["name"] == "Mine"
+    assert create("Mine", alice).status_code == 409
+    assert create("Mine", bob).status_code == 201
+
+    def rename(collection, name):
+        path = f"/api/v1/collections/{collection['id']}"
+        return client.patch(path, json={"name": name}, headers=alice).status_code
+
+    assert rename(first, "Mine") == 200
+    assert rename(second, "Mine") == 409
+
+
+def test_a_saved_item_has_everything_a_card_shows(client, sign_up, add_item):
+    alice = sign_up("alice@example.com")
+    item = add_item("Dune", "tmdb:1")
+    made = client.post("/api/v1/collections", json={"name": "Mine"}, headers=alice).json()
+    path = f"/api/v1/collections/{made['id']}/items"
+    assert client.post(path, json={"item_id": item}, headers=alice).status_code == 204
+    [saved] = client.get("/api/v1/collections", headers=alice).json()[0]["items"]
+    assert saved == {
+        "item_id": item,
+        "title": "Dune",
+        "description": "About Dune.",
+        "image_url": "https://img.example/x.jpg",
+        "source_url": None,
+        "category": "movies",
+        "metadata": {},
+    }
+
+
+def test_history_shows_the_best_match(client, sign_up, add_item, add_search, db):
+    alice = sign_up("alice@example.com")
+    item = add_item("Dune", "tmdb:1")
+    search_id = add_search(1, "sand and worms", item)
+    [row] = client.get("/api/v1/searches", headers=alice).json()
+    assert (row["query"], row["result_count"], row["top_title"]) == ("sand and worms", 1, None)
+
+    def top(snapshot):
+        db.get(Search, search_id).response_json = snapshot
+        db.commit()
+        [row] = client.get("/api/v1/searches", headers=alice).json()
+        return row["top_title"], row["top_image"], row["top_confidence"]
+
+    best = {"title": "Dune", "image_url": "x.jpg", "confidence": 80.0}
+    assert top({"results": [best, {"title": "Other"}]}) == ("Dune", "x.jpg", 80.0)
+    # Searches from before snapshots were kept, and ones that found nothing.
+    assert top(None) == top({}) == top({"results": []}) == (None, None, None)
+
+
+def test_catalog_stats_count_each_category(db, add_item):
+    add_item("Dune", "tmdb:1")
+    add_item("Counting Stars", "gpt:counting-stars")
+    stats = catalog_stats(db)
+    assert stats["total_items"] == 2
+    movies = next(c for c in stats["categories"] if c["key"] == "movies")
+    assert movies == {
+        "key": "movies",
+        "display_name": "Movies",
+        "items": 2,
+        "with_embedding": 0,
+        "with_image": 2,
+        "gpt_rows": 1,
+    }
+    assert [c["items"] for c in stats["categories"] if c["key"] != "movies"] == [0] * 5
 
 
 def test_history_usage_and_sharing_are_private(client, sign_up, add_item, add_search):

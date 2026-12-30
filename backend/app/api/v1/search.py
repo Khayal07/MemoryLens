@@ -43,8 +43,7 @@ def history(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[SearchSummary]:
-    rows = search_service.list_history(db, user.id)
-    return [SearchSummary(**row) for row in rows]
+    return search_service.list_history(db, user.id)
 
 
 @router.post("/searches/{search_id}/share", response_model=ShareResponse)

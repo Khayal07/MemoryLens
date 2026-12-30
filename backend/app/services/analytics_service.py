@@ -5,7 +5,14 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.infra.models import Category, Item, ResultFeedback, Search, SearchResult
+from app.infra.models import (
+    OUTSIDE_PREFIX,
+    Category,
+    Item,
+    ResultFeedback,
+    Search,
+    SearchResult,
+)
 from app.schemas.analytics import AnalyticsOverview, LabelCount
 
 
@@ -16,8 +23,8 @@ def overview(db: Session, user_id: int) -> AnalyticsOverview:
         select(func.count(), func.count().filter(Search.created_at >= week_ago)).where(mine)
     ).one()
 
-    # Answers from outside the catalog are stored as "gpt:" items and don't count as grounded.
-    is_catalog = Item.external_id.notlike("gpt:%")
+    # Answers from outside the catalog don't count as grounded.
+    is_catalog = ~Item.external_id.startswith(OUTSIDE_PREFIX)
     avg_confidence, grounded = db.execute(
         select(
             func.avg(SearchResult.confidence).filter(SearchResult.rank == 0),

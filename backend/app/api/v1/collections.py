@@ -20,15 +20,7 @@ router = APIRouter()
 
 def _to_out(coll: Collection) -> CollectionOut:
     items = [
-        SavedItem(
-            item_id=ci.item.id,
-            title=ci.item.title,
-            description=ci.item.description or "",
-            image_url=ci.item.image_url,
-            source_url=ci.item.source_url,
-            category=ci.item.category.key,
-            metadata=ci.item.item_metadata,
-        )
+        SavedItem.of(ci.item, category=ci.item.category.key)
         for ci in sorted(coll.items, key=lambda c: c.created_at, reverse=True)
     ]
     return CollectionOut(id=coll.id, name=coll.name, created_at=coll.created_at, items=items)

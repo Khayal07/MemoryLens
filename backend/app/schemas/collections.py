@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.schemas.common import RowId, SafeText
+from app.schemas.items import ItemOut
 
 
 class CollectionName(BaseModel):
@@ -15,14 +16,8 @@ class AddItemRequest(BaseModel):
     item_id: RowId
 
 
-class SavedItem(BaseModel):
-    item_id: int
-    title: str
-    description: str = ""
-    image_url: str | None = None
-    source_url: str | None = None
+class SavedItem(ItemOut):
     category: str
-    metadata: dict = Field(default_factory=dict)
 
 
 class CollectionOut(BaseModel):

@@ -11,7 +11,7 @@ from app.core.rate_limit import charge_search
 from app.domain.categories import CATEGORY_KEYS
 from app.infra import cache
 from app.infra.models import Category, Search, SearchResult
-from app.schemas.search import SearchResponse
+from app.schemas.search import SearchResponse, SearchSummary
 from app.services import feedback_service
 
 
@@ -68,28 +68,9 @@ def _persist(
     db.commit()
 
 
-def _top_result(snapshot: dict | None) -> tuple[str | None, str | None, float | None]:
-    """Best-match title/poster/confidence from a search's response snapshot, for the
-    history timeline. Searches predating the snapshot column yield (None, None, None)."""
-    results = (snapshot or {}).get("results") or []
-    if not results or not isinstance(results[0], dict):
-        return None, None, None
-    best = results[0]
-    return best.get("title"), best.get("image_url"), best.get("confidence")
-
-
-def list_history(db: Session, user_id: int, limit: int = 50) -> list[dict]:
+def list_history(db: Session, user_id: int, limit: int = 50) -> list[SearchSummary]:
     rows = db.execute(
-        select(
-            Search.id,
-            Category.key,
-            Search.raw_query,
-            Search.created_at,
-            func.count(SearchResult.id),
-            # Selecting by Search.id group is fine: PG derives the rest of the
-            # searches columns from the PK (functional dependency).
-            Search.response_json,
-        )
+        select(Search, Category.key, func.count(SearchResult.id))
         .join(Category, Category.id == Search.category_id)
         .outerjoin(SearchResult, SearchResult.search_id == Search.id)
         .where(Search.user_id == user_id)
@@ -97,19 +78,20 @@ def list_history(db: Session, user_id: int, limit: int = 50) -> list[dict]:
         .order_by(Search.created_at.desc())
         .limit(limit)
     ).all()
-    out = []
-    for sid, key, q, created, count, snapshot in rows:
-        top_title, top_image, top_confidence = _top_result(snapshot)
-        out.append(
-            {
-                "id": sid,
-                "category": key,
-                "query": q,
-                "created_at": created,
-                "result_count": count,
-                "top_title": top_title,
-                "top_image": top_image,
-                "top_confidence": top_confidence,
-            }
+    history = []
+    for search, category, result_count in rows:
+        # Searches from before the snapshot column have none.
+        best = next(iter((search.response_json or {}).get("results", [])), {})
+        history.append(
+            SearchSummary(
+                id=search.id,
+                category=category,
+                query=search.raw_query,
+                created_at=search.created_at,
+                result_count=result_count,
+                top_title=best.get("title"),
+                top_image=best.get("image_url"),
+                top_confidence=best.get("confidence"),
+            )
         )
-    return out
+    return history

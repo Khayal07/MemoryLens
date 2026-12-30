@@ -8,7 +8,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ConflictError, NotFoundError
-from app.infra.models import Collection, CollectionItem, Item, Search, SearchResult
+from app.infra.models import (
+    OUTSIDE_PREFIX,
+    Collection,
+    CollectionItem,
+    Item,
+    Search,
+    SearchResult,
+)
 
 
 def list_collections(db: Session, user_id: int) -> Sequence[Collection]:
@@ -29,10 +36,7 @@ def list_collections(db: Session, user_id: int) -> Sequence[Collection]:
 
 
 def create_collection(db: Session, user_id: int, name: str) -> Collection:
-    name = name.strip()
-    if _name_taken(db, user_id, name):
-        raise ConflictError("A collection with this name already exists.")
-    coll = Collection(user_id=user_id, name=name)
+    coll = Collection(user_id=user_id, name=_free_name(db, user_id, name))
     db.add(coll)
     db.commit()
     db.refresh(coll)
@@ -41,10 +45,7 @@ def create_collection(db: Session, user_id: int, name: str) -> Collection:
 
 def rename_collection(db: Session, user_id: int, collection_id: int, name: str) -> Collection:
     coll = _owned(db, user_id, collection_id)
-    name = name.strip()
-    if _name_taken(db, user_id, name, exclude_id=collection_id):
-        raise ConflictError("A collection with this name already exists.")
-    coll.name = name
+    coll.name = _free_name(db, user_id, name, own_id=collection_id)
     db.commit()
     db.refresh(coll)
     return coll
@@ -88,7 +89,7 @@ def _can_save(db: Session, user_id: int, item: Item) -> bool:
     """Catalog items are public. An answer the model named outside the catalog comes from
     somebody's search, so it can be saved (and so read) by users who got it themselves, or
     if that search was shared."""
-    if not item.external_id.startswith("gpt:"):
+    if not item.external_id.startswith(OUTSIDE_PREFIX):
         return True
     found = (
         select(SearchResult.id)
@@ -109,10 +110,12 @@ def _owned(db: Session, user_id: int, collection_id: int) -> Collection:
     return coll
 
 
-def _name_taken(db: Session, user_id: int, name: str, exclude_id: int | None = None) -> bool:
-    stmt = select(Collection.id).where(
-        Collection.user_id == user_id, Collection.name == name
-    )
-    if exclude_id is not None:
-        stmt = stmt.where(Collection.id != exclude_id)
-    return db.execute(stmt).scalar_one_or_none() is not None
+def _free_name(db: Session, user_id: int, name: str, own_id: int | None = None) -> str:
+    """The trimmed name, unless another collection of this user has it."""
+    name = name.strip()
+    holder = db.execute(
+        select(Collection.id).where(Collection.user_id == user_id, Collection.name == name)
+    ).scalar_one_or_none()
+    if holder not in (None, own_id):
+        raise ConflictError("A collection with this name already exists.")
+    return name

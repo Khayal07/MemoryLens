@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.ai.llm_output import Identification
 from app.ai.matching import slug
 from app.infra.itunes import fetch_song_cover
-from app.infra.models import Category, Item
+from app.infra.models import OUTSIDE_PREFIX, Category, Item
 from app.infra.omdb import fetch_poster
 from app.infra.openlibrary import fetch_book_cover
 from app.infra.rawg import fetch_game_image
@@ -29,7 +29,7 @@ _ROLES = {
 def get_or_create(db: Session, category: Category, named: Identification) -> Item:
     """The stored row for this title. Rows are shared, so a search never rewrites what
     others have saved. It only adds an image that couldn't be found before."""
-    external_id = f"gpt:{slug(named.title)}"
+    external_id = f"{OUTSIDE_PREFIX}{slug(named.title)}"
     stored = select(Item).where(Item.category_id == category.id, Item.external_id == external_id)
     item = db.execute(stored).scalar_one_or_none()
     if item is not None and item.image_url:

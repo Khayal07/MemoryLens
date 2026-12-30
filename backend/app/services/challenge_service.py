@@ -19,7 +19,13 @@ from app.ai.llm_output import Clues, LLMOutputError, parse_reply
 from app.ai.matching import FILLER, is_correct_guess, slug
 from app.ai.prompts import challenge as challenge_prompt
 from app.core.errors import NotFoundError, ValidationError
-from app.infra.models import Category, ChallengeAttempt, DailyChallenge, Item
+from app.infra.models import (
+    OUTSIDE_PREFIX,
+    Category,
+    ChallengeAttempt,
+    DailyChallenge,
+    Item,
+)
 from app.schemas.challenge import ChallengeAnswer, ChallengeState
 
 log = structlog.get_logger()
@@ -151,7 +157,7 @@ def _pick_item(db: Session, day: date) -> Item:
         eligible = (
             (Item.category_id == cat.id)
             & Item.image_url.is_not(None)
-            & Item.external_id.notlike("gpt:%")
+            & ~Item.external_id.startswith(OUTSIDE_PREFIX)
         )
         count = db.execute(select(func.count(Item.id)).where(eligible)).scalar_one()
         if not count:

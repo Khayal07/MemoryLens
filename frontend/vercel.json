@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "improve": false
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",

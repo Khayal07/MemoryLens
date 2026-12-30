@@ -3,6 +3,7 @@ The model is loaded lazily and cached so startup stays cheap and tests that don'
 embed don't pay the import cost."""
 
 from functools import lru_cache
+from threading import Lock
 
 from app.core.config import get_settings
 from app.infra.models import EMBEDDING_DIM
@@ -19,18 +20,16 @@ class SentenceTransformerEmbedder:
         from sentence_transformers import SentenceTransformer
 
         self._model = SentenceTransformer(model_name)
+        # The tokenizer is not thread-safe and searches run in a thread pool.
+        self._lock = Lock()
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        vectors = self._model.encode(
-            texts, normalize_embeddings=True, convert_to_numpy=True
-        )
+        with self._lock:
+            vectors = self._model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
         return [v.tolist() for v in vectors]
 
     def embed_query(self, text: str) -> list[float]:
-        vector = self._model.encode(
-            QUERY_INSTRUCTION + text, normalize_embeddings=True, convert_to_numpy=True
-        )
-        return vector.tolist()
+        return self.embed_texts([QUERY_INSTRUCTION + text])[0]
 
 
 @lru_cache

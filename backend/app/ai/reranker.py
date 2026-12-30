@@ -4,6 +4,7 @@ much sharper relevance — but it's expensive, so we only run it on the fused to
 Local model → free and deterministic."""
 
 from functools import lru_cache
+from threading import Lock
 
 from app.ai.types import Candidate
 from app.core.config import get_settings
@@ -14,12 +15,15 @@ class CrossEncoderReranker:
         from sentence_transformers import CrossEncoder
 
         self._model = CrossEncoder(model_name)
+        # The tokenizer is not thread-safe and searches run in a thread pool.
+        self._lock = Lock()
 
     def rerank(self, query: str, candidates: list[Candidate], top_n: int = 8) -> list[Candidate]:
         if not candidates:
             return []
         pairs = [(query, c.rerank_text()) for c in candidates]
-        scores = self._model.predict(pairs)
+        with self._lock:
+            scores = self._model.predict(pairs)
         for candidate, score in zip(candidates, scores, strict=True):
             candidate.rerank_score = float(score)
         ranked = sorted(candidates, key=lambda c: c.rerank_score or 0.0, reverse=True)

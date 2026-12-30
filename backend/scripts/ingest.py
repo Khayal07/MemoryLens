@@ -13,7 +13,7 @@ from app.ingest.runner import REFRESHABLE, ingest_category, refresh_category
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="MemoryLens catalog ingestion")
+    parser = argparse.ArgumentParser(description="Misremember catalog ingestion")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--category", choices=sorted(CATEGORY_KEYS))
     group.add_argument("--all", action="store_true", help="ingest every category")

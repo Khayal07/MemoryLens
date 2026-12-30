@@ -1,6 +1,6 @@
-# MemoryLens — Architecture
+# Misremember — Architecture
 
-MemoryLens turns a fuzzy memory ("twelve people voting in one room") into real,
+Misremember turns a fuzzy memory ("twelve people voting in one room") into real,
 grounded matches with a confidence score and an explanation. It never invents
 titles: the LLM only ranks and explains candidates retrieved from a real catalog.
 

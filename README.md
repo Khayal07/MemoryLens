@@ -1,6 +1,6 @@
-# MemoryLens
+# Misremember
 
-Find things you only partially remember. Describe a fragment — *"twelve people voting in one room"* — and MemoryLens returns the most likely real titles, grounded in a real catalog, with confidence scores and explanations.
+Find things you only partially remember. Describe a fragment — *"twelve people voting in one room"* — and Misremember returns the most likely real titles, grounded in a real catalog, with confidence scores and explanations.
 
 > AI course final project, built as a production-grade SaaS.
 

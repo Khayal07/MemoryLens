@@ -1,6 +1,6 @@
 # Changelog
 
-The build history of MemoryLens, oldest to newest. Grouped by phase; commit hashes in
+The build history of Misremember, oldest to newest. Grouped by phase; commit hashes in
 parentheses. See `git log` for the full record.
 
 ## Foundation (Phases 0–8)

@@ -121,7 +121,7 @@ class LLMClient:
         headers = {
             "Authorization": f"Bearer {provider.api_key}",
             "HTTP-Referer": "https://github.com/Khayal07/MemoryLens",
-            "X-Title": "MemoryLens",
+            "X-Title": "Misremember",
         }
         try:
             with httpx.Client(timeout=TIMEOUT_SECONDS) as client:

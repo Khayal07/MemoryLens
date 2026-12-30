@@ -1,4 +1,4 @@
-"""Daily challenge: reverse MemoryLens. One secret catalog item per day; the player
+"""Daily challenge: the search in reverse. One secret catalog item per day; the player
 guesses from up to three progressively revealing clues. The pick is deterministic
 (hash of the ISO date, rotating category) so every player gets the same item; the
 LLM writes the clues once when the day's row is created and they are stored.

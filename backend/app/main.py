@@ -35,9 +35,9 @@ configure_logging()
 
 # Hide the interactive schema/docs in production (they enumerate every endpoint).
 app = FastAPI(
-    title="MemoryLens API",
+    title="Misremember API",
     version="0.1.0",
-    description="Find things you partially remember.",
+    description="Misremember it. We'll still find it.",
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",

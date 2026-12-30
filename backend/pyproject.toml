@@ -1,7 +1,7 @@
 [project]
 name = "memorylens-backend"
 version = "0.1.0"
-description = "MemoryLens API — find what you partially remember"
+description = "Misremember API — find what you partially remember"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

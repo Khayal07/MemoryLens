@@ -1,9 +1,9 @@
 @echo off
-REM One-click MemoryLens launcher for the demo.
+REM One-click Misremember launcher for the demo.
 REM Double-click this file. It starts EVERYTHING (Postgres, Redis, API, frontend)
 REM in one go, then opens the app in your browser. No separate `npm run dev`.
 
-echo Starting MemoryLens (all services)...
+echo Starting Misremember (all services)...
 cd /d "%~dp0"
 docker compose up -d
 
@@ -17,7 +17,7 @@ goto wait
 
 :ready
 echo.
-echo MemoryLens is up. Opening http://localhost:5173
+echo Misremember is up. Opening http://localhost:5173
 start "" http://localhost:5173
 echo.
 echo TIP: do one warm-up search before the demo — the very first search loads the

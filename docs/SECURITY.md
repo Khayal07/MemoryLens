@@ -1,6 +1,6 @@
 # Security
 
-MemoryLens went through two pentest-style audits (backend API + frontend/infra) before
+Misremember went through two pentest-style audits (backend API + frontend/infra) before
 deployment. This document records the threat model, what was already solid, what was
 hardened, and the known follow-ups.
 

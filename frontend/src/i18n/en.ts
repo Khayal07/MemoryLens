@@ -27,7 +27,7 @@ export const en: Record<string, string> = {
   "nav.createAccount": "Create account",
   "nav.menu": "Menu",
   "nav.skip": "Skip to content",
-  "nav.home": "MemoryLens home",
+  "nav.home": "Misremember home",
 
   // category select
   "category.eyebrow": "Half-remembered? Start here",
@@ -265,7 +265,7 @@ export const en: Record<string, string> = {
   // shared result
   "shared.unavailableTitle": "This shared recall isn't available.",
   "shared.unavailableHint": "The link may be wrong or the search was removed.",
-  "shared.tryLink": "Try MemoryLens →",
+  "shared.tryLink": "Try Misremember →",
   "shared.eyebrow": "Shared recall",
   "shared.noMatches": "No matches were found for this recall.",
   "shared.recallOwn": "Recall your own memory →",

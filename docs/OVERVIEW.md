@@ -9,7 +9,7 @@ fails. You don't know the keywords. You know the memory.
 
 ## The idea
 
-MemoryLens takes that fuzzy fragment and returns the real title(s) it most likely
+Misremember takes that fuzzy fragment and returns the real title(s) it most likely
 refers to, each with:
 
 - a **confidence score** (a computed percentage, not a guess), and
@@ -22,7 +22,7 @@ The whole design rests on one principle:
 > system says so and clearly labels its world-knowledge guess.
 
 This matters because a plain language model, asked "what movie is this?", will happily
-hallucinate a confident, wrong, or non-existent title. MemoryLens constrains the model
+hallucinate a confident, wrong, or non-existent title. Misremember constrains the model
 to a real, category-filtered candidate list, so its answers stay trustworthy.
 
 ## The six categories

@@ -47,7 +47,7 @@ def charge_search(user_id: int) -> None:
         f"q:search:all:{now.date()}",
         settings.search_daily_total,
         rest_of_day,
-        "MemoryLens has reached its search limit for today. Please try again tomorrow.",
+        "Misremember has reached its search limit for today. Please try again tomorrow.",
     )
 
 

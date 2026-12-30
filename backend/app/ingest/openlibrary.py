@@ -68,7 +68,7 @@ class OpenLibraryAdapter:
 
 
 def _client() -> httpx.Client:
-    return httpx.Client(timeout=30.0, headers={"User-Agent": "MemoryLens/0.1"})
+    return httpx.Client(timeout=30.0, headers={"User-Agent": "Misremember/0.1"})
 
 
 def _get(client: httpx.Client, path: str, params: dict) -> dict:

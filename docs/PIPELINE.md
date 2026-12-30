@@ -1,6 +1,6 @@
 # The Search Pipeline
 
-The heart of MemoryLens. Orchestrated by `backend/app/ai/pipeline.py`
+The heart of Misremember. Orchestrated by `backend/app/ai/pipeline.py`
 (`SearchPipeline.run`). Every stage is swappable behind a port; the LLM only ever
 ranks and explains real candidates.
 

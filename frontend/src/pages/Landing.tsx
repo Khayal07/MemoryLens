@@ -88,7 +88,7 @@ function ApertureScene({ reduce, coarse }: { reduce: boolean; coarse: boolean })
           style={reduce ? undefined : { opacity: titleOpacity, y: titleY }}
         >
           <p className="mb-4 text-[0.85rem] font-semibold uppercase tracking-[0.2em] text-violet-soft">
-            MemoryLens
+            Misremember
           </p>
           <h1 className="font-display text-[clamp(2.8rem,8vw,5.2rem)] font-bold leading-[1.02] tracking-[-0.035em]">
             {t("category.title1")}

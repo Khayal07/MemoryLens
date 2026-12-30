@@ -11,7 +11,7 @@ log = structlog.get_logger()
 
 def get_json(url: str, params: dict) -> dict:
     try:
-        with httpx.Client(timeout=8.0, headers={"User-Agent": "MemoryLens/0.1"}) as client:
+        with httpx.Client(timeout=8.0, headers={"User-Agent": "Misremember/0.1"}) as client:
             resp = client.get(url, params=params)
             resp.raise_for_status()
             data = resp.json()

@@ -26,7 +26,7 @@ export const az: Record<string, string> = {
   "nav.createAccount": "Hesab yarat",
   "nav.menu": "Menyu",
   "nav.skip": "Məzmuna keç",
-  "nav.home": "MemoryLens ana səhifə",
+  "nav.home": "Misremember ana səhifə",
 
   // category select
   "category.eyebrow": "Yarımçıq xatırlayırsan? Buradan başla",
@@ -263,7 +263,7 @@ export const az: Record<string, string> = {
   // shared result
   "shared.unavailableTitle": "Bu paylaşılan xatirə əlçatan deyil.",
   "shared.unavailableHint": "Link səhv ola bilər və ya axtarış silinib.",
-  "shared.tryLink": "MemoryLens-i sına →",
+  "shared.tryLink": "Misremember-i sına →",
   "shared.eyebrow": "Paylaşılan xatirə",
   "shared.noMatches": "Bu xatirə üçün uyğunluq tapılmadı.",
   "shared.recallOwn": "Öz xatirəni xatırla →",

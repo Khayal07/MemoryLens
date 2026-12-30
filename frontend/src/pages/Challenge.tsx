@@ -24,7 +24,7 @@ function emojiGrid(s: ChallengeState): string {
   const wrong = "🟨".repeat(Math.max(0, s.guesses_used - (s.solved ? 1 : 0)));
   const tail = s.solved ? "🟩" : "🟥";
   const score = s.solved ? `${s.guesses_used}/${s.guess_limit}` : `X/${s.guess_limit}`;
-  return `🔍${wrong}${tail} MemoryLens #${s.number} ${score}`;
+  return `🔍${wrong}${tail} Misremember #${s.number} ${score}`;
 }
 
 export default function Challenge() {

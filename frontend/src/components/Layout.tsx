@@ -118,7 +118,7 @@ export default function Layout() {
                 after:absolute after:inset-1 after:rounded-full
                 after:bg-[radial-gradient(circle_at_35%_30%,var(--color-amber),var(--color-violet))]"
             />
-            MemoryLens
+            Misremember
           </Link>
 
           <nav className="hidden items-center gap-1.5 md:flex">{navItems(() => {})}</nav>

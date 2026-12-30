@@ -1,0 +1,788 @@
+{
+  "label": "full-current-named-first",
+  "timestamp": "2026-12-30T17:13:30+00:00",
+  "config": {
+    "dataset": "dataset",
+    "mode": "full-pipeline",
+    "leg": "hybrid",
+    "rerank": true,
+    "translate": true,
+    "hyde": false,
+    "song_guess": true,
+    "k": 5,
+    "catalog": {
+      "actors": 500,
+      "books": 362,
+      "games": 300,
+      "movies": 719,
+      "songs": 46,
+      "tv": 796
+    },
+    "settings": {
+      "openai_model": "gpt-4o-mini",
+      "song_identify_model": "gpt-4o-mini",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "reranker_model": "cross-encoder/ms-marco-MiniLM-L6-v2",
+      "rrf_vector_weight": 1.0,
+      "rrf_keyword_weight": 0.6,
+      "rerank_top_n": 12,
+      "hyde_enabled": false,
+      "translate_enabled": true,
+      "freeform_enabled": true,
+      "freeform_confidence_floor": 65.0,
+      "freeform_grey_margin": 8.0,
+      "song_guess_enabled": true
+    }
+  },
+  "metrics": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0,
+    "grounded@1": 1.0,
+    "n": 48
+  },
+  "by_language": {
+    "en": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 48
+    }
+  },
+  "by_category": {
+    "actors": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    },
+    "books": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    },
+    "games": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    },
+    "movies": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    },
+    "songs": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    },
+    "tv": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 8
+    }
+  },
+  "by_difficulty": {
+    "easy": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 13
+    },
+    "hard": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 17
+    },
+    "medium": {
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "grounded@1": 1.0,
+      "n": 18
+    }
+  },
+  "llm": {
+    "tokens": {
+      "gpt-4o-mini": {
+        "input": 125112,
+        "output": 14395
+      }
+    },
+    "usd": 0.0274,
+    "models_without_price": []
+  },
+  "seconds": 118.7,
+  "cases": [
+    {
+      "id": "mov-01",
+      "category": "movies",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "12 Angry Men",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "12 Angry Men"
+      ],
+      "seconds": 6.28
+    },
+    {
+      "id": "mov-02",
+      "category": "movies",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Titanic",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Titanic"
+      ],
+      "seconds": 4.89
+    },
+    {
+      "id": "mov-03",
+      "category": "movies",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Matrix",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Matrix",
+        "The Matrix Reloaded"
+      ],
+      "seconds": 3.43
+    },
+    {
+      "id": "mov-04",
+      "category": "movies",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Inception",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Inception"
+      ],
+      "seconds": 1.77
+    },
+    {
+      "id": "mov-05",
+      "category": "movies",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Truman Show",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Truman Show"
+      ],
+      "seconds": 7.78
+    },
+    {
+      "id": "mov-06",
+      "category": "movies",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Forrest Gump",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Forrest Gump"
+      ],
+      "seconds": 10.07
+    },
+    {
+      "id": "mov-07",
+      "category": "movies",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "The Shawshank Redemption",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Shawshank Redemption"
+      ],
+      "seconds": 9.63
+    },
+    {
+      "id": "mov-08",
+      "category": "movies",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Interstellar",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Interstellar"
+      ],
+      "seconds": 9.79
+    },
+    {
+      "id": "tv-01",
+      "category": "tv",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Breaking Bad",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Breaking Bad"
+      ],
+      "seconds": 10.34
+    },
+    {
+      "id": "tv-02",
+      "category": "tv",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Friends",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Friends"
+      ],
+      "seconds": 11.36
+    },
+    {
+      "id": "tv-03",
+      "category": "tv",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Stranger Things",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Stranger Things",
+        "Dark"
+      ],
+      "seconds": 12.85
+    },
+    {
+      "id": "tv-04",
+      "category": "tv",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Squid Game",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Squid Game"
+      ],
+      "seconds": 13.21
+    },
+    {
+      "id": "tv-05",
+      "category": "tv",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Game of Thrones",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Game of Thrones",
+        "House of the Dragon"
+      ],
+      "seconds": 14.13
+    },
+    {
+      "id": "tv-06",
+      "category": "tv",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Office",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Office"
+      ],
+      "seconds": 14.32
+    },
+    {
+      "id": "tv-07",
+      "category": "tv",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Dark",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Dark"
+      ],
+      "seconds": 14.37
+    },
+    {
+      "id": "tv-08",
+      "category": "tv",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Money Heist",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Money Heist"
+      ],
+      "seconds": 14.33
+    },
+    {
+      "id": "son-01",
+      "category": "songs",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Bohemian Rhapsody",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Bohemian Rhapsody"
+      ],
+      "seconds": 12.07
+    },
+    {
+      "id": "son-02",
+      "category": "songs",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Dancing Queen",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Dancing Queen"
+      ],
+      "seconds": 10.42
+    },
+    {
+      "id": "son-03",
+      "category": "songs",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Creep",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Creep"
+      ],
+      "seconds": 8.87
+    },
+    {
+      "id": "son-04",
+      "category": "songs",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "My Heart Will Go On",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "My Heart Will Go On"
+      ],
+      "seconds": 7.53
+    },
+    {
+      "id": "son-05",
+      "category": "songs",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Don't Stop Believin'",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Don't Stop Believin'"
+      ],
+      "seconds": 6.24
+    },
+    {
+      "id": "son-06",
+      "category": "songs",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Every Breath You Take",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Every Breath You Take"
+      ],
+      "seconds": 4.7
+    },
+    {
+      "id": "son-07",
+      "category": "songs",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Stairway to Heaven",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Stairway to Heaven",
+        "November Rain",
+        "Purple Rain"
+      ],
+      "seconds": 5.05
+    },
+    {
+      "id": "son-08",
+      "category": "songs",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Zombie",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Zombie"
+      ],
+      "seconds": 4.8
+    },
+    {
+      "id": "boo-01",
+      "category": "books",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Harry Potter and the Philosopher's Stone",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Harry Potter and the Philosopher's Stone"
+      ],
+      "seconds": 6.72
+    },
+    {
+      "id": "boo-02",
+      "category": "books",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Animal Farm",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Animal Farm"
+      ],
+      "seconds": 8.55
+    },
+    {
+      "id": "boo-03",
+      "category": "books",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Metamorphosis",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Metamorphosis"
+      ],
+      "seconds": 10.01
+    },
+    {
+      "id": "boo-04",
+      "category": "books",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "To Kill a Mockingbird",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "To Kill a Mockingbird"
+      ],
+      "seconds": 11.73
+    },
+    {
+      "id": "boo-05",
+      "category": "books",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Hobbit",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Hobbit"
+      ],
+      "seconds": 12.96
+    },
+    {
+      "id": "boo-06",
+      "category": "books",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Dune",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Dune"
+      ],
+      "seconds": 14.5
+    },
+    {
+      "id": "boo-07",
+      "category": "books",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Pride and Prejudice",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Pride and Prejudice",
+        "Emma",
+        "Sense and Sensibility"
+      ],
+      "seconds": 14.74
+    },
+    {
+      "id": "boo-08",
+      "category": "books",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Dracula",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Dracula"
+      ],
+      "seconds": 14.54
+    },
+    {
+      "id": "gam-01",
+      "category": "games",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Minecraft",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Minecraft"
+      ],
+      "seconds": 13.99
+    },
+    {
+      "id": "gam-02",
+      "category": "games",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Stardew Valley",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Stardew Valley"
+      ],
+      "seconds": 13.51
+    },
+    {
+      "id": "gam-03",
+      "category": "games",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Witcher 3: Wild Hunt",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Witcher 3: Wild Hunt"
+      ],
+      "seconds": 13.02
+    },
+    {
+      "id": "gam-04",
+      "category": "games",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Grand Theft Auto V",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Grand Theft Auto V",
+        "Grand Theft Auto: Vice City"
+      ],
+      "seconds": 13.95
+    },
+    {
+      "id": "gam-05",
+      "category": "games",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "The Last Of Us",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Last Of Us",
+        "The Last Of Us Remastered",
+        "The Last of Us Part II"
+      ],
+      "seconds": 14.68
+    },
+    {
+      "id": "gam-06",
+      "category": "games",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Portal 2",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Portal",
+        "Portal 2"
+      ],
+      "seconds": 16.03
+    },
+    {
+      "id": "gam-07",
+      "category": "games",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Horizon Zero Dawn",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Horizon Zero Dawn"
+      ],
+      "seconds": 16.66
+    },
+    {
+      "id": "gam-08",
+      "category": "games",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "The Elder Scrolls V: Skyrim",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "The Elder Scrolls V: Skyrim",
+        "The Elder Scrolls V: Skyrim Special Edition"
+      ],
+      "seconds": 17.91
+    },
+    {
+      "id": "act-01",
+      "category": "actors",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Robert Downey Jr.",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Robert Downey Jr.",
+        "Jeff Bridges"
+      ],
+      "seconds": 25.56
+    },
+    {
+      "id": "act-02",
+      "category": "actors",
+      "difficulty": "easy",
+      "lang": "en",
+      "expected": "Leonardo DiCaprio",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Leonardo DiCaprio"
+      ],
+      "seconds": 26.3
+    },
+    {
+      "id": "act-03",
+      "category": "actors",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Morgan Freeman",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Morgan Freeman"
+      ],
+      "seconds": 27.62
+    },
+    {
+      "id": "act-04",
+      "category": "actors",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Keanu Reeves",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Keanu Reeves"
+      ],
+      "seconds": 28.09
+    },
+    {
+      "id": "act-05",
+      "category": "actors",
+      "difficulty": "medium",
+      "lang": "en",
+      "expected": "Tom Hanks",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Tom Hanks",
+        "Ben Stiller"
+      ],
+      "seconds": 30.2
+    },
+    {
+      "id": "act-06",
+      "category": "actors",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Jim Carrey",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Jim Carrey",
+        "Courteney Cox"
+      ],
+      "seconds": 30.77
+    },
+    {
+      "id": "act-07",
+      "category": "actors",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Anthony Hopkins",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Anthony Hopkins",
+        "James Caan",
+        "Martin Freeman",
+        "David Fincher",
+        "Jennifer Aniston"
+      ],
+      "seconds": 26.76
+    },
+    {
+      "id": "act-08",
+      "category": "actors",
+      "difficulty": "hard",
+      "lang": "en",
+      "expected": "Emma Watson",
+      "rank": 1,
+      "grounded": true,
+      "top": [
+        "Emma Watson",
+        "Kiernan Shipka"
+      ],
+      "seconds": 25.42
+    }
+  ]
+}

@@ -64,7 +64,8 @@ def _upsert_item(db: Session, category_id: int, item) -> int:
                 "title": item.title,
                 "description": item.description,
                 "metadata": item.metadata,
-                "image_url": item.image_url,
+                # Keep a cover that was filled in later if the source still has none.
+                "image_url": func.coalesce(item.image_url, Item.image_url),
                 "source_url": item.source_url,
             },
         )

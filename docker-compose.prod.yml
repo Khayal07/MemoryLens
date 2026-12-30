@@ -44,6 +44,7 @@ services:
     env_file: .env.prod
     environment:
       ENV: production
+      CLIENT_IP_HEADER: x-real-ip   # set by frontend/nginx.conf
     depends_on:
       postgres:
         condition: service_healthy

@@ -57,12 +57,13 @@ function refreshTokens(): Promise<Tokens | null> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token }),
       });
-      if (!resp.ok) return sessionExpired();
+      if (resp.status === 401) return sessionExpired();
+      if (!resp.ok) return null; // busy or down: the session itself may still be fine
       const tokens = (await resp.json()) as Tokens;
       setTokens(tokens);
       return tokens;
     } catch {
-      return sessionExpired();
+      return null;
     }
   })();
   return refreshInFlight.finally(() => {
@@ -88,11 +89,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   let resp = await doFetch(getTokens()?.access_token);
 
-  // An expired access token 401s; transparently refresh once and retry. Skip
-  // /auth/* so a bad login/refresh doesn't loop.
+  // An expired access token 401s: refresh once and retry. A 401 from login or register
+  // is about the password, not the token.
   if (
     resp.status === 401 &&
-    !path.startsWith("/auth/") &&
+    path !== "/auth/login" &&
+    path !== "/auth/register" &&
     getTokens()?.refresh_token
   ) {
     const refreshed = await refreshTokens();

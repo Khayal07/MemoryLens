@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, clearTokens, getTokens, setTokens, SESSION_EXPIRED_EVENT } from "../../lib/api";
+import { api, ApiError, clearTokens, getTokens, setTokens, SESSION_EXPIRED_EVENT } from "../../lib/api";
 import type { Tokens, User } from "../../lib/types";
 
 interface AuthState {
@@ -24,8 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       setUser(await api.me());
-    } catch {
-      clearTokens();
+    } catch (err) {
+      // Only a rejected token ends the session. A busy or unreachable API doesn't.
+      if (err instanceof ApiError && err.status === 401) clearTokens();
       setUser(null);
     } finally {
       setReady(true);

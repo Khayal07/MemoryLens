@@ -74,6 +74,43 @@ What each part adds, current code, recall@1 / MRR:
 | both, merged | .688 / .752 | .625 / .678 | .533 / .586 |
 | both, then the reranker | .708 / .764 | .698 / .765 | .633 / .672 |
 
+## From PyTorch to ONNX Runtime
+
+Since 31 December 2026 the two local models run with ONNX Runtime. Weights, tokenizer and
+versions are the same, so nothing should change, and nothing does:
+
+| Compared with PyTorch | |
+|---|---|
+| 2,723 stored catalog vectors | largest difference of any number 4.5e-07 |
+| 204 queries, 12 of them Azerbaijani | the same 30 nearest entries in the same order, for all |
+| 6,120 reranker scores | largest difference 8.6e-06, the same order for all queries |
+| Search on all three sets | the same first five for all 204 queries, so the tables above still hold |
+
+Quantized models are a quarter of the size, but not the same. The vectors no longer fit the
+stored ones (cosine down to .945, other nearest entries for 200 of 204 queries), and the
+reranker put another entry first in 7 of 68 queries.
+
+What it changes is the server it needs. One container with one CPU of a laptop (Ryzen 5 4600HS),
+without the language model, 12 queries from all categories except songs:
+
+| | PyTorch | ONNX Runtime |
+|---|---|---|
+| Memory after a search | 506 MB | 396 MB |
+| Most memory, one search at a time | 791 MB | 396 MB |
+| Most memory, four at once | 1,013 MB | 422 MB |
+| With a limit of 500 MB | stopped at the first search | runs |
+| Start until the first answer | 19.9 s | 5.5 s |
+| Later searches, median | 10.4 s | 2.3 s |
+| Image, uncompressed, with models | 1,876 MB | 646 MB |
+
+PyTorch started one thread for each core of the machine, although the container had one CPU. Told
+to use one thread, it needed 14.8 s for the first answer and 3.9 s for later ones, so a part of the
+gain comes from that.
+
+On a restored copy of the database `heldout` gives .650 instead of .633, with PyTorch as well. For
+movies and series Postgres uses its approximate vector index, and a restored database builds that
+index in another order. One query more or less after moving the database is normal.
+
 ## What helped
 
 - **Better catalog text.** Actors had only a biography, books often only a list of subjects.

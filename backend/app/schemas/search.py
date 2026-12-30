@@ -78,6 +78,8 @@ class SearchResponse(BaseModel):
     clarifying_question: str | None = None
     # The language model didn't answer, so these results come from search alone.
     degraded: bool = False
+    # The English text that was searched, if the memory had to be translated.
+    translation: str | None = None
     # How many items of this category were searched.
     catalog_size: int = 0
 

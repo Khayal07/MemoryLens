@@ -115,7 +115,8 @@ def test_only_searches_that_run_use_up_the_daily_quota(
     assert _search(client, auth, category="podcasts").status_code == 404
     assert _search(client, auth).status_code == 200
     assert _search(client, auth).status_code == 200  # cached
-    assert _search(client, auth, "something else").status_code == 429
+    refused = _search(client, auth, "something else")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "daily_limit")
 
 
 # --- titles from outside the catalog -----------------------------------------------------

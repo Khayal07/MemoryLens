@@ -42,6 +42,10 @@ class RateLimitedError(AppError):
     code = "rate_limited"
 
 
+class DailyLimitError(RateLimitedError):
+    code = "daily_limit"
+
+
 def error_response(status_code: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,

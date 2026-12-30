@@ -10,7 +10,7 @@ import structlog
 from fastapi import Request
 
 from app.core.config import get_settings
-from app.core.errors import RateLimitedError
+from app.core.errors import DailyLimitError, RateLimitedError
 from app.infra.redis import get_redis, note_redis_failure, redis_unavailable
 
 log = structlog.get_logger()
@@ -24,11 +24,11 @@ def hit(
     key: str,
     limit: int,
     window_seconds: int,
-    message: str = "Too many requests. Please slow down.",
+    error: RateLimitedError | None = None,
 ) -> None:
     """Count one use of `key` and raise once it exceeds `limit` in a fixed window."""
     if _count(key, window_seconds) > limit:
-        raise RateLimitedError(message)
+        raise error or RateLimitedError("Too many requests. Please slow down.")
 
 
 def charge_search(user_id: int) -> None:
@@ -41,13 +41,13 @@ def charge_search(user_id: int) -> None:
         f"q:search:user:{user_id}:{now.date()}",
         settings.search_daily_quota,
         rest_of_day,
-        "Daily search limit reached. Please try again tomorrow.",
+        DailyLimitError("Daily search limit reached. Please try again tomorrow."),
     )
     hit(
         f"q:search:all:{now.date()}",
         settings.search_daily_total,
         rest_of_day,
-        "Misremember has reached its search limit for today. Please try again tomorrow.",
+        DailyLimitError("Misremember has reached its search limit for today. Try again tomorrow."),
     )
 
 

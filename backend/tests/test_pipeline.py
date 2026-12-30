@@ -188,7 +188,7 @@ def test_the_reranker_decides_the_order():
     found = [candidate(1, "Jaws", rerank=-9), candidate(2, "Titanic", rerank=1)]
     out = search(FakeLLM(), found)
     assert [(r.title, r.ranks.close_reading) for r in out.results] == [("Titanic", 1), ("Jaws", 2)]
-    assert out.catalog_size == 713
+    assert (out.catalog_size, out.translation) == (713, None)
 
 
 # --- titles the model names -------------------------------------------------------------
@@ -384,8 +384,9 @@ def test_azerbaijani_is_searched_in_english_and_answered_from_the_original(monke
     llm, retriever = FakeLLM(translate="a ship sinks", reason=rated((1, 0.9))), FakeRetriever(
         [candidate()]
     )
-    search(llm, memory="gəmi batır", retriever=retriever, translate_enabled=True)
+    out = search(llm, memory="gəmi batır", retriever=retriever, translate_enabled=True)
     assert retriever.searches == [("a ship sinks", "a ship sinks")]
+    assert out.translation == "a ship sinks"
     assert explained == ["a ship sinks"]
     assert "gəmi batır" in next(user for kind, user, _ in llm.calls if kind == "reason")
 

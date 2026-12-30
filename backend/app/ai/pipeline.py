@@ -84,6 +84,7 @@ class SearchPipeline:
             suggestion=self._other_category(category_key, memory, reasoned, language),
             clarifying_question=question if self._is_unsettled(results) else None,
             degraded=bool(candidates) and reasoned is None,
+            translation=english if english != memory else None,
             catalog_size=self.retriever.count(db, category.id),
         )
 

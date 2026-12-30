@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -71,6 +72,15 @@ class Item(Base):
 
 class ItemEmbedding(Base):
     __tablename__ = "item_embeddings"
+    __table_args__ = (
+        Index(
+            "ix_item_embeddings_vec",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index("ix_item_embeddings_tsv", "search_tsv", postgresql_using="gin"),
+    )
 
     item_id: Mapped[int] = mapped_column(
         ForeignKey("items.id", ondelete="CASCADE"), primary_key=True

@@ -1,6 +1,4 @@
-"""Collections use-case: named lists of saved catalog items, owned by a user.
-Ownership is enforced here; routers stay thin. Only real catalog items can be
-saved (FK to items) — free-form answers have no item to reference."""
+"""Named lists of saved items. A user can only see and change their own."""
 
 from collections.abc import Sequence
 

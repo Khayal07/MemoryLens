@@ -1,6 +1,5 @@
-"""Clarifying-question prompt (Akinator mode). Used only when the grounded search
-comes back weak: the LLM asks ONE short question whose answer would best split the
-likely candidates. Stateless — the frontend folds the answer back into a new query."""
+"""The one question that would best narrow the memory down. It is asked with every search
+and shown only if the result is uncertain. The answer becomes part of a new search."""
 
 from app.ai.prompts.data import DATA_RULE, quote
 from app.ai.prompts.language import language_directive

@@ -1,6 +1,4 @@
-"""Ingestion ports. Each category is ingested through a CategoryAdapter that
-fetches raw data from a source and normalizes it to a common shape. Adding a new
-category = add an adapter; the runner and search pipeline are untouched (OCP)."""
+"""What a data source has to provide: items in one common shape."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field

@@ -1,6 +1,4 @@
-"""Search DTOs — the contract between the pipeline and the API (Phase 5). The first
-result is the best match; the rest are alternatives. `suggestion` carries the soft
-category-mismatch nudge (never an automatic switch)."""
+"""What a search takes and returns. The first result is the best match."""
 
 from datetime import datetime
 from typing import Literal

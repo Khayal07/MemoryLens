@@ -1,5 +1,4 @@
-"""Resolves a (category, source) pair to a concrete adapter. New categories or
-sources plug in here without touching the runner."""
+"""Chooses the data source of a category."""
 
 from app.core.config import get_settings
 from app.ingest.base import CategoryAdapter

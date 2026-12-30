@@ -1,7 +1,7 @@
 # Production stack. Differs from docker-compose.yml (development) in the ways that
 # matter for a public deployment:
 #   - Postgres/Redis are NOT published to the host (internal network only).
-#   - No `--reload`; the API runs the image's production CMD.
+#   - The code comes from the image, without `--reload`.
 #   - Frontend is a built static bundle served by nginx, not the Vite dev server.
 #   - Secrets come from the environment; there are no baked-in defaults.
 #
@@ -51,9 +51,6 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
-    # No volume mount, no --reload — uses the image's production CMD. Migrations still
-    # run on start via a one-shot before the server (kept in the image entrypoint /
-    # or run manually: docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head).
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   frontend:

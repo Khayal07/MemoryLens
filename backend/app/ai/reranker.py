@@ -1,6 +1,6 @@
 """Cross-encoder reranker. Unlike the bi-encoder embedder (which scores query and
 document independently), a cross-encoder reads (query, candidate) together, giving
-much sharper relevance — but it's expensive, so we only run it on the fused top-N.
+much sharper relevance — but it's expensive, so it only sees what the search found.
 Local model → free and deterministic."""
 
 from threading import Lock

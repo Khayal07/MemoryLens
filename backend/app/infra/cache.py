@@ -1,6 +1,5 @@
-"""Search response cache (Redis). Identical fragments re-asked within the TTL skip
-the whole pipeline (retrieval + rerank + LLM). Keyed by category + normalized
-query. Fails open: any Redis problem just means a cache miss."""
+"""Search response cache (Redis). The same memory asked again within the TTL skips the
+whole pipeline. Any Redis problem just means a cache miss."""
 
 import hashlib
 
@@ -18,11 +17,7 @@ TTL_SECONDS = 600
 def _key(category: str, query: str, language: str | None = None) -> str:
     norm = clean_query(query).lower()
     digest = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:24]
-    # The answer language is part of the identity: the same memory answered in AZ vs EN
-    # is a different cached response. `auto` (None) keeps the old key so pre-existing
-    # entries don't need invalidating.
-    lang = language or "auto"
-    return f"search:{category}:{lang}:{digest}"
+    return f"search:{category}:{language or 'auto'}:{digest}"
 
 
 def get_cached(category: str, query: str, language: str | None = None) -> SearchResponse | None:

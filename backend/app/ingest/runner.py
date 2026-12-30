@@ -2,7 +2,7 @@
 
 Idempotent: re-running updates existing items (keyed by category_id + external_id)
 rather than duplicating them. Embeddings and the keyword tsvector are computed and
-stored alongside each item so retrieval (Phase 3) is a pure DB read."""
+stored alongside each item so a search only reads the database."""
 
 import structlog
 from sqlalchemy import func, select

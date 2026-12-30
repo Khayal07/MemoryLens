@@ -1,7 +1,5 @@
-"""Free-form identification prompt. Used only when the grounded catalog fails to
-produce a confident match: the LLM names the most likely REAL item from its own
-world knowledge, so the user gets the actual answer instead of a wrong catalog
-pick. Kept separate from reasoning.py because this step is deliberately ungrounded."""
+"""Asks the model to name the item from its own knowledge, without showing it the catalog.
+Asked with every search and used only if the catalog has no confident match."""
 
 from app.ai.prompts.data import DATA_RULE, quote
 from app.ai.prompts.language import language_directive

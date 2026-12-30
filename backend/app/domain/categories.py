@@ -1,6 +1,5 @@
-"""Canonical V1 categories. Single source of truth — reused by the seed migration
-and the API. Adding a new category later means adding an entry here plus an
-ingestion adapter; the search pipeline does not change (Open/Closed)."""
+"""The categories, used by the seed migration and the API. A new one needs an entry here, an
+ingestion adapter and an image lookup in app/ai/outside.py."""
 
 CATEGORIES: list[dict] = [
     {"key": "movies", "display_name": "Movies", "config": {"icon": "🎬"}},

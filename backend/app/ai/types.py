@@ -17,7 +17,7 @@ class Candidate:
     """One retrieved catalog item flowing through the search pipeline.
 
     `retrieval_score` is the hybrid fusion score; `rerank_score` is filled by the
-    cross-encoder. Phase 4 blends these (plus the LLM's rating) into a confidence."""
+    cross-encoder. Together with the model's rating they make the confidence."""
 
     item_id: int
     title: str

@@ -49,37 +49,31 @@ def _collect_nodes(db: Session, user_id: int) -> list[ConstellationNode]:
         .limit(_MAX_NODES)
     ).all()
 
-    # Items saved to any of the user's collections.
+    # Items saved to any of the user's collections, newest first.
     saved = db.execute(
         select(Item, Category.key)
         .join(CollectionItem, CollectionItem.item_id == Item.id)
         .join(Collection, Collection.id == CollectionItem.collection_id)
         .join(Category, Category.id == Item.category_id)
         .where(Collection.user_id == user_id)
+        .order_by(CollectionItem.created_at.desc())
         .limit(_MAX_NODES)
     ).all()
 
-    by_id: dict[int, ConstellationNode] = {}
-    for item, cat_key, seen in searched:
-        by_id[item.id] = ConstellationNode(
+    # Saved items first: the user chose those, so many searches must not crowd them out.
+    seen_counts = {item.id: seen for item, _, seen in searched}
+    found = {item.id: (item, key) for item, key in [*saved, *((i, k) for i, k, _ in searched)]}
+    return [
+        ConstellationNode(
             id=item.id,
             title=item.title,
-            category=cat_key,
+            category=key,
             image_url=item.image_url,
             source_url=item.source_url,
-            seen_count=int(seen),
+            seen_count=seen_counts.get(item.id, 1),
         )
-    for item, cat_key in saved:
-        if item.id not in by_id:
-            by_id[item.id] = ConstellationNode(
-                id=item.id,
-                title=item.title,
-                category=cat_key,
-                image_url=item.image_url,
-                source_url=item.source_url,
-                seen_count=1,
-            )
-    return list(by_id.values())[:_MAX_NODES]
+        for item, key in list(found.values())[:_MAX_NODES]
+    ]
 
 
 def _similarity_edges(db: Session, item_ids: list[int]) -> list[ConstellationEdge]:

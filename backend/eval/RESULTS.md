@@ -1,113 +1,114 @@
-# Evaluation results — 2026-07-09
+# Evaluation
 
-Dataset: `eval/dataset.json` — 48 fuzzy-memory queries, 6 categories × 8, tagged
-easy (13) / medium (18) / hard (17). Every expected title exists in the catalog with
-an embedding, so retrieval can always find it in principle. Matching is loose
-(`app.ai.matching.same_title`), so franchise variants count as hits.
+## The three sets
 
-Runner: `python -m scripts.run_eval` (inside the api container). Raw per-case JSON
-for every run below is in `eval/results/`.
-
-## Headline table
-
-| Run | Mode | recall@1 | recall@3 | recall@5 | MRR | Time |
-|---|---|---|---|---|---|---|
-| keyword-only | tsvector + rerank | 54.2% | 70.8% | 70.8% | 0.625 | 49s |
-| vector-only | pgvector + rerank | 54.2% | 72.9% | 77.1% | 0.644 | 56s |
-| no-rerank | hybrid RRF, raw order | 58.3% | 72.9% | 77.1% | 0.653 | 5s |
-| baseline | hybrid RRF + cross-encoder | 54.2% | 72.9% | 79.2% | 0.648 | 42s |
-| hyde | baseline + HyDE expansion (1 LLM call/query) | 56.2% | 75.0% | 79.2% | 0.662 | 139s |
-| **full-pipeline** | + LLM reasoning + free-form fallback | **91.7%** | **95.8%** | **95.8%** | **0.938** | 337s |
-
-## Per-category recall@1
-
-| Category | baseline (retrieval) | full pipeline |
+| File | Queries | Used for |
 |---|---|---|
-| movies | 75.0% | 100% |
-| tv | 87.5% | 100% |
-| songs | 50.0% | 87.5% |
-| books | 37.5% | 100% |
-| games | 50.0% | 75.0% |
-| actors | 25.0% | 87.5% |
+| `dataset.json` | 48 English, 8 per category | The original set. The app was developed against it. |
+| `tuning.json` | 96 English, 16 per category | Choosing between changes. Titles were drawn at random from the catalog, the queries were written without looking at its texts. |
+| `heldout.json` | 48 English, 12 Azerbaijani | Checking the result. Looked at a few times during the work, never used to decide. |
 
-## Per-difficulty recall@1
+A hit needs the exact title, or an alias listed with the query. Until December 2026 any title
+that contained the other counted, so "Avengers: Infinity War" passed for "The Avengers".
+Every expected title is in the catalog.
 
-| Difficulty | baseline (retrieval) | full pipeline |
-|---|---|---|
-| easy | 76.9% | 100% |
-| medium | 55.6% | 94.4% |
-| hard | 35.3% | 82.4% |
+- **recall@k**: share of queries with the right title among the first k.
+- **MRR**: average of 1 / place.
+- **catalog entry first**: like recall@1, but a title the model only named, without its
+  catalog entry, doesn't count. Only entries have a text that can be shown as the reason.
 
-## Findings
+## The whole pipeline, before and after
 
-1. **The LLM layer is what makes the product work.** Retrieval alone puts the right
-   answer first only 54% of the time; the full pipeline reaches 92%. Two mechanisms:
-   the reasoning step re-orders the reranked shortlist (the answer was usually
-   *retrieved* — recall@5 79% — just not first), and the free-form fallback answers
-   from world knowledge when the catalog row is unfindable.
+30 December 2026. "First version" is the code and catalog text of commit `141f5aa`. Its model,
+`gpt-4.1-nano`, was shut down in October 2026, so both versions were run with `gpt-4o-mini`,
+and the current one again with its new default, `gpt-6-luna`.
 
-2. **Actors is retrieval's weakest category (25%).** Catalog bios describe careers
-   ("American actor born in…") while memories describe *roles* ("plays neo…"), so
-   there is little lexical or semantic overlap. The free-form fallback fixes exactly
-   this: 87.5% on the full pipeline.
+| Set | Version | Model | recall@1 | MRR | catalog entry first |
+|---|---|---|---|---|---|
+| dataset | first | gpt-4o-mini | .958 | .958 | .792 |
+| dataset | now | gpt-4o-mini | 1.000 | 1.000 | 1.000 |
+| dataset | now | gpt-6-luna | .979 | .990 | **.979** |
+| heldout | first | gpt-4o-mini | .950 | .958 | .700 |
+| heldout | now | gpt-4o-mini | .933 | .939 | .933 |
+| heldout | now | gpt-6-luna | .983 | .992 | **.983** |
+| tuning | now | gpt-6-luna | .990 | .990 | **.990** |
 
-3. **Hybrid fusion earns its keep on depth, not the top spot.** Keyword-only and
-   vector-only tie at 54.2% recall@1, but hybrid+rerank lifts recall@5 from
-   70.8%/77.1% to 79.2% — a deeper, better shortlist, which is what the LLM stage
-   actually consumes.
+Held-out by language, recall@1:
 
-4. **The cross-encoder rerank is roughly confidence-neutral on recall@1**
-   (58.3% raw RRF vs 54.2% reranked) but adds recall@5 (77.1% → 79.2%) and fixes
-   individual cases (Interstellar: MISS → #1). Its real value shows downstream:
-   rerank scores feed the confidence blend.
-
-5. **HyDE helps a little** (+2pp recall@1, +2.1pp recall@3, MRR 0.648 → 0.662) but
-   costs one extra LLM call per query. Keeping it off by default (`hyde_enabled=false`)
-   is a defensible latency/cost trade-off.
-
-6. **Remaining full-pipeline misses (2/48)** are both free-form hallucinations by
-   the small gpt-4.1-nano model on hard queries: gam-03 (Witcher 3 → "Monster
-   Hunter: World") and act-07 (Anthony Hopkins → "Jodie Foster" — the model named
-   the wrong Silence-of-the-Lambs lead). A larger identify model would likely fix
-   both; this is the documented small-model trade-off.
-
-## Lyric-aware song-guess (2026-07-12)
-
-Songs was the weakest *full-pipeline* category (87.5%). Root cause: the catalog
-stores no lyrics, but a song memory is usually a quoted/paraphrased lyric, so neither
-retrieval leg can match. Fix: a songs-only LLM expansion (`--song-guess`) names the
-likely song (title + artist) from world knowledge and feeds it into both retrieval
-legs; the artist was also folded into the song embedding/tsvector (fixture re-ingested).
-
-| Run (songs only, n=8) | recall@1 | recall@3 | MRR |
+| | first, gpt-4o-mini | now, gpt-4o-mini | now, gpt-6-luna |
 |---|---|---|---|
-| retrieval, no-rerank (baseline) | 50.0% | 87.5% | 0.677 |
-| retrieval, no-rerank + song-guess | **100%** | **100%** | **1.000** |
-| full-pipeline (baseline) | 87.5% | — | — |
-| full-pipeline + song-guess | **100%** | **100%** | **1.000** |
+| English (48) | .979 | .979 | .979 |
+| Azerbaijani (12) | .833 | .750 | 1.000 |
 
-Every song — including all three hard lyric cases — now ranks #1. The exact-title the
-guess injects dominates the keyword leg, so the retrieval-only lift is largest with the
-cross-encoder OFF (the cross-encoder, scored on the literal lyric against a lyric-free
-description, otherwise reorders the correct song down to #2 — which is why the default
-reranked retrieval number appears flat at 50%; the LLM reasoning stage recovers it in
-the full pipeline). Regression: the full 48-query retrieval baseline is unchanged
-(54.2% recall@1, MRR 0.648) — the embedding change touches only rows that carry an
-`artist` (songs). Smoke: "is this the real life is this just fantasy" → Bohemian
-Rhapsody as a grounded 92% result, the real opening line quoted in the reason.
+With the same model the current code loses one more Azerbaijani query than the first version.
+That is one query, but it is there.
 
-## Reproduce
+The misses that remain with `gpt-6-luna`: "Money Heist" was named by its original title, one
+book on the held-out set, one actor on the tuning set.
+
+**What these numbers don't say.** The queries describe well-known titles, and a strong model
+knows most of them by heart. In 14 of the 48 `dataset` queries the search alone missed and the
+model's knowledge led to the entry.
+
+## The search alone
+
+No language model, free, repeatable. Azerbaijani queries are not translated here, so 11 of the
+12 fail.
+
+| Set | Version | recall@1 | recall@3 | recall@5 | MRR |
+|---|---|---|---|---|---|
+| dataset | first | .562 | .688 | .708 | .630 |
+| dataset | now | .708 | .833 | .833 | .764 |
+| tuning | first | .562 | .677 | .729 | .629 |
+| tuning | now | .698 | .812 | .865 | .765 |
+| heldout | first | .450 | .567 | .600 | .507 |
+| heldout | now | .633 | .717 | .717 | .672 |
+
+What each part adds, current code, recall@1 / MRR:
+
+| | dataset | tuning | heldout |
+|---|---|---|---|
+| words only | .500 / .552 | .448 / .524 | .383 / .448 |
+| meaning only | .646 / .702 | .542 / .637 | .533 / .578 |
+| both, merged | .688 / .752 | .625 / .678 | .533 / .586 |
+| both, then the reranker | .708 / .764 | .698 / .765 | .633 / .672 |
+
+## What helped
+
+- **Better catalog text.** Actors had only a biography, books often only a list of subjects.
+  Now actors have their roles and the plots of their known films, books their description.
+  This gave most of the gain: nothing can match a text that isn't there.
+- **The artist in the text the reranker reads.** Songs in first place went from 17 to 20 of 24.
+- **Naming a title only moves an entry up, it no longer replaces it.** The first version
+  showed the model's own answer above the right entry.
+- **`gpt-6-luna`** for all steps, cheaper than `gpt-4o-mini` and better in Azerbaijani.
+
+## What was tried and rejected
+
+- 26 ways to combine search and reranker, among them BM25 and a weighted blend. The best was
+  +.019 MRR on 144 queries, with a 90% interval from -.009 to +.047. That can be chance, so the
+  simple version stayed. On the 48 original queries alone one of them had looked like a big win.
+- Two other embedding models (`arctic-embed-s`, `multilingual-e5-small`).
+- Matching each part of a memory against single sentences: better for actors, worse for the
+  rest, and it needs another table.
+- Ordering results by the confidence they show: -.05 MRR.
+- Removing the reranker, which costs time: -.057 MRR (interval -.107 to -.008), so it stays.
+- Asking the model for "titles as English catalogs list them": better on `dataset`, worse on
+  `tuning`, which decides.
+
+## Repeat it
 
 ```bash
-docker compose exec api python -m scripts.run_eval --label baseline
-docker compose exec api python -m scripts.run_eval --no-rerank --label no-rerank
-docker compose exec api python -m scripts.run_eval --leg vector --label vector-only
-docker compose exec api python -m scripts.run_eval --leg keyword --label keyword-only
-docker compose exec api python -m scripts.run_eval --hyde --label hyde
-docker compose exec api python -m scripts.run_eval --full --label full-pipeline
-docker compose exec api python -m scripts.run_eval --category songs --no-rerank --song-guess --label songs-guess
+docker compose exec api python -m scripts.run_eval --dataset heldout
+docker compose exec api python -m scripts.run_eval --dataset tuning --leg vector --no-rerank
+docker compose exec api python -m scripts.run_eval --dataset dataset --full     # paid, about $0.03
 ```
 
-Retrieval modes are LLM-free and deterministic. `--hyde` ≈ $0.01, `--full` ≈ $0.03
-with gpt-4.1-nano. `--full` rolls back any materialized free-form rows, so the
-database is left untouched.
+This needs the full catalog. If an expected title is missing from yours, the run stops and lists
+it. Each run is saved in `results/`, one file with every query and what was found.
+
+## Older numbers
+
+In July 2026 the README reported 91.7% recall@1 for the full pipeline and 54.2% for the search.
+Those runs (`results/20260709-*`) counted similar titles as hits and used a model that no longer
+exists, so they can't be compared with the tables above.

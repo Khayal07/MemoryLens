@@ -63,8 +63,7 @@ class LLMClient:
         self, system: str, user: str, model: str | None = None
     ) -> str:
         """Send a chat completion requesting a JSON object; return the raw content.
-        `model` overrides the primary (OpenAI) provider's model for this one call —
-        used to spend a stronger model only where it matters (e.g. song identification).
+        `model` overrides the primary (OpenAI) provider's model for this one call.
         """
         return self._complete(system, user, 0.2, json_object=True, model=model)
 

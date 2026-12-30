@@ -26,7 +26,7 @@ frontend/
 
 ## Tests
 
-You need Python 3.12 and Node 22.12 or newer.
+You need Python 3.12 and Node 24.
 
 ```bash
 cd backend

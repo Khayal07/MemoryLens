@@ -6,8 +6,6 @@ from app.ai.prompts.data import DATA_RULE, quote
 from app.ai.prompts.language import language_directive
 from app.ai.types import Candidate
 
-PROMPT_VERSION = "reasoning_v3"
-
 SYSTEM_PROMPT = f"""You are MemoryLens, an assistant that identifies things people \
 only partially remember.
 

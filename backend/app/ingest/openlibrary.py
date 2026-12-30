@@ -49,8 +49,6 @@ FIELDS = (
 
 
 class OpenLibraryAdapter:
-    category_key = "books"
-
     def fetch(self, limit: int = 500) -> Iterable[NormalizedItem]:
         docs: dict[str, dict] = {}
         with _client() as client:

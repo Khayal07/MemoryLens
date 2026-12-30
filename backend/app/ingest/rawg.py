@@ -14,8 +14,6 @@ DETAIL_URL = "https://api.rawg.io/api/games/{id}"
 
 
 class RAWGAdapter:
-    category_key = "games"
-
     def __init__(self) -> None:
         self._key = get_settings().rawg_api_key
 

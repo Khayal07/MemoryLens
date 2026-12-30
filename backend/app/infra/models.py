@@ -46,8 +46,6 @@ class Category(Base):
     display_name: Mapped[str] = mapped_column(String(64))
     config_json: Mapped[dict] = mapped_column(JSONB, default=dict)
 
-    items: Mapped[list["Item"]] = relationship(back_populates="category")
-
 
 class Item(Base):
     __tablename__ = "items"
@@ -65,10 +63,7 @@ class Item(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    category: Mapped["Category"] = relationship(back_populates="items")
-    embedding: Mapped["ItemEmbedding | None"] = relationship(
-        back_populates="item", uselist=False, cascade="all, delete-orphan"
-    )
+    category: Mapped["Category"] = relationship()
 
 
 class ItemEmbedding(Base):
@@ -79,8 +74,6 @@ class ItemEmbedding(Base):
     )
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
     search_tsv: Mapped[str | None] = mapped_column(TSVECTOR)
-
-    item: Mapped["Item"] = relationship(back_populates="embedding")
 
 
 class Collection(Base):
@@ -96,9 +89,7 @@ class Collection(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    items: Mapped[list["CollectionItem"]] = relationship(
-        back_populates="collection", cascade="all, delete-orphan"
-    )
+    items: Mapped[list["CollectionItem"]] = relationship(cascade="all, delete-orphan")
 
 
 class CollectionItem(Base):
@@ -114,7 +105,6 @@ class CollectionItem(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    collection: Mapped["Collection"] = relationship(back_populates="items")
     item: Mapped["Item"] = relationship()
 
 
@@ -136,9 +126,7 @@ class Search(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    results: Mapped[list["SearchResult"]] = relationship(
-        back_populates="search", cascade="all, delete-orphan"
-    )
+    results: Mapped[list["SearchResult"]] = relationship(cascade="all, delete-orphan")
 
 
 class ResultFeedback(Base):
@@ -211,5 +199,3 @@ class SearchResult(Base):
     confidence: Mapped[float] = mapped_column(Float)
     rank: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str | None] = mapped_column(Text)
-
-    search: Mapped["Search"] = relationship(back_populates="results")

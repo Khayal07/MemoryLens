@@ -3,7 +3,7 @@ Session (no DB). Focus: a vote may only be linked to the voter's own search."""
 
 import pytest
 
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import NotFoundError
 from app.infra.models import Item, ResultFeedback, Search
 from app.schemas.search import ResultItem, SearchResponse
 from app.services import feedback_service
@@ -73,11 +73,6 @@ def test_existing_vote_is_updated_not_duplicated():
     feedback_service.record_vote(db, user_id=1, search_id=99, item_id=5, vote=-1)
     assert db.added == []  # no new row
     assert prior.vote == -1 and prior.search_id == 99
-
-
-def test_invalid_vote_rejected():
-    with pytest.raises(ValidationError):
-        feedback_service.record_vote(_session(), user_id=1, search_id=None, item_id=5, vote=0)
 
 
 def test_missing_item_rejected():

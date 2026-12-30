@@ -28,7 +28,7 @@ from app.ai.llm_output import (
 )
 from app.ai.matching import same_title, slug
 from app.ai.prompts import clarify, hyde, identify, reasoning, song_guess, translate
-from app.ai.reranker import get_reranker
+from app.ai.reranker import CrossEncoderReranker
 from app.ai.retriever import HybridRetriever
 from app.ai.types import Candidate
 from app.core.config import Settings, get_settings
@@ -327,4 +327,6 @@ def _place_for(result: ResultItem, results: list[ResultItem]) -> int:
 @lru_cache
 def get_pipeline() -> SearchPipeline:
     """The shared pipeline. The local models load on first use."""
-    return SearchPipeline(HybridRetriever(), get_reranker(), LLMClient(), get_settings())
+    settings = get_settings()
+    reranker = CrossEncoderReranker(settings.reranker_model)
+    return SearchPipeline(HybridRetriever(), reranker, LLMClient(), settings)

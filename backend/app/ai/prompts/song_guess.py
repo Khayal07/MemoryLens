@@ -9,8 +9,6 @@ produce a free-form answer."""
 
 from app.ai.prompts.data import DATA_RULE, quote
 
-PROMPT_VERSION = "song_guess_v1"
-
 SYSTEM_PROMPT = """You recognize real songs from vague memories. The user typed a \
 fuzzy memory of a SONG — it may be a mood, a scene, or (often) QUOTED OR PARAPHRASED \
 LYRICS. Using your own knowledge of real songs and their actual lyrics, name the single \

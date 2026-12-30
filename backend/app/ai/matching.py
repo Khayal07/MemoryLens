@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 _ARTICLES = {"the", "a", "an"}
-_FILLER = _ARTICLES | {"of", "and", "in", "on", "to", "for", "with"}
+FILLER = _ARTICLES | {"of", "and", "in", "on", "to", "for", "with"}
 
 
 def slug(title: str) -> str:
@@ -41,6 +41,6 @@ def is_correct_guess(guess: str, title: str) -> bool:
     """Players may leave words out ("blair witch"), but have to name most of the title."""
     if same_title(guess, title):
         return True
-    guessed = set(_words(guess)) - _FILLER
-    wanted = set(_words(title)) - _FILLER
+    guessed = set(_words(guess)) - FILLER
+    wanted = set(_words(title)) - FILLER
     return bool(guessed) and guessed <= wanted and len(guessed) >= 0.6 * len(wanted)

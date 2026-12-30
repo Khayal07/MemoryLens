@@ -20,13 +20,6 @@ class NormalizedItem:
 
 
 class CategoryAdapter(Protocol):
-    category_key: str
-
     def fetch(self, limit: int) -> Iterable[NormalizedItem]:
         ...
 
-
-class RefreshableAdapter(CategoryAdapter, Protocol):
-    def refresh(self, external_ids: list[str]) -> Iterable[NormalizedItem]:
-        """The current version of items that are already in the catalog."""
-        ...

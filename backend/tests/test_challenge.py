@@ -43,13 +43,6 @@ def _attempt(guesses=0, solved=False):
     return SimpleNamespace(guesses_used=guesses, solved=solved)
 
 
-class StateDB:
-    """Only _to_state's db.get(Category, ...) is needed."""
-
-    def get(self, _model, _pk):
-        return _category()
-
-
 # --- leak guard ---------------------------------------------
 
 
@@ -99,7 +92,7 @@ def test_clue_topup_is_positional():
 
 
 def test_fresh_state_shows_one_clue_and_no_answer():
-    s = _to_state(StateDB(), _challenge(), None)
+    s = _to_state(_challenge(), None)
     assert s.clues == ["c1"]
     assert s.guesses_used == 0
     assert not s.finished
@@ -107,20 +100,20 @@ def test_fresh_state_shows_one_clue_and_no_answer():
 
 
 def test_wrong_guess_reveals_next_clue_only():
-    s = _to_state(StateDB(), _challenge(), _attempt(guesses=1))
+    s = _to_state(_challenge(), _attempt(guesses=1))
     assert s.clues == ["c1", "c2"]
     assert s.answer is None
 
 
 def test_solved_reveals_answer_and_all_clues():
-    s = _to_state(StateDB(), _challenge(), _attempt(guesses=2, solved=True), correct=True)
+    s = _to_state(_challenge(), _attempt(guesses=2, solved=True), correct=True)
     assert s.solved and s.finished and s.correct
     assert s.clues == ["c1", "c2", "c3"]
     assert s.answer is not None and s.answer.title == "The Blair Witch Project"
 
 
 def test_exhausted_reveals_answer():
-    s = _to_state(StateDB(), _challenge(), _attempt(guesses=GUESS_LIMIT), correct=False)
+    s = _to_state(_challenge(), _attempt(guesses=GUESS_LIMIT), correct=False)
     assert s.finished and not s.solved
     assert s.answer is not None
 

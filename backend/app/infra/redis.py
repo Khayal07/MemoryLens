@@ -25,7 +25,6 @@ def get_redis() -> redis.Redis:
         decode_responses=True,
         socket_connect_timeout=0.5,
         socket_timeout=0.5,
-        retry_on_timeout=False,
     )
 
 

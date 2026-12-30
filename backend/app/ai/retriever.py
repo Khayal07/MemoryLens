@@ -22,14 +22,13 @@ def find_similar(db: Session, item_id: int, k: int = 6) -> list[Item]:
     if source is None or source_emb is None:
         return []
     distance = ItemEmbedding.embedding.cosine_distance(source_emb.embedding).label("distance")
-    rows = db.execute(
+    return db.execute(
         select(Item)
         .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
         .where(Item.category_id == source.category_id, Item.id != item_id)
         .order_by(distance)
         .limit(k)
     ).scalars().all()
-    return list(rows)
 
 
 def _to_candidate(item: Item, score: float) -> Candidate:

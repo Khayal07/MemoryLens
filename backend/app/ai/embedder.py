@@ -6,7 +6,6 @@ from functools import lru_cache
 from threading import Lock
 
 from app.core.config import get_settings
-from app.infra.models import EMBEDDING_DIM
 
 # bge models recommend this instruction prefix on the *query* side only.
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
@@ -14,8 +13,6 @@ BATCH_SIZE = 32
 
 
 class SentenceTransformerEmbedder:
-    dim = EMBEDDING_DIM
-
     def __init__(self, model_name: str) -> None:
         # Imported here so importing this module is cheap (torch is heavy).
         from sentence_transformers import SentenceTransformer

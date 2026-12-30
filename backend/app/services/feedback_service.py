@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import NotFoundError
 from app.infra.models import Item, ResultFeedback, Search
 from app.schemas.search import SearchResponse
 
@@ -19,8 +19,6 @@ _MAX_DELTA = 8.0
 def record_vote(
     db: Session, user_id: int, search_id: int | None, item_id: int, vote: int
 ) -> None:
-    if vote not in (-1, 1):
-        raise ValidationError("Vote must be +1 or -1.")
     if db.get(Item, item_id) is None:
         raise NotFoundError("Item not found.")
     # Attach the vote to a search only when it exists AND belongs to this user —
@@ -52,7 +50,7 @@ def get_item_scores(db: Session, item_ids: Sequence[int]) -> dict[int, int]:
     if not item_ids:
         return {}
     rows = db.execute(
-        select(ResultFeedback.item_id, func.coalesce(func.sum(ResultFeedback.vote), 0))
+        select(ResultFeedback.item_id, func.sum(ResultFeedback.vote))
         .where(ResultFeedback.item_id.in_(item_ids))
         .group_by(ResultFeedback.item_id)
     ).all()

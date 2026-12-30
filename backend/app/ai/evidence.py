@@ -9,7 +9,7 @@ import re
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.ai.ports import Embedder
+from app.ai.embedder import SentenceTransformerEmbedder
 from app.ai.sentences import split_sentences
 from app.schemas.search import Evidence, ResultItem, SharedWord
 
@@ -39,7 +39,7 @@ def split_memory(memory: str) -> list[str]:
 
 
 def add_evidence(
-    db: Session, embedder: Embedder, searched: str, results: list[ResultItem]
+    db: Session, embedder: SentenceTransformerEmbedder, searched: str, results: list[ResultItem]
 ) -> None:
     """Fill `evidence` of each result. `searched` is the memory in English: a translated one
     is shown in English too, as its parts can't be mapped back to the original reliably."""

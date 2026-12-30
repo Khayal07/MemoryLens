@@ -20,17 +20,19 @@ MAX_ROLES = 6
 _CONFIG = {
     "movies": {
         "path": "/discover/movie",
+        "route": "movie",
         "sort_by": "vote_count.desc",
         "title": "title",
         "date": "release_date",
     },
     "tv": {
         "path": "/discover/tv",
+        "route": "tv",
         "sort_by": "vote_count.desc",
         "title": "name",
         "date": "first_air_date",
     },
-    "actors": {"path": "/person/popular", "sort_by": None, "title": "name", "date": None},
+    "actors": {"path": "/person/popular", "route": "person", "sort_by": None, "title": "name"},
 }
 
 # TMDB category → OMDb `type` for the poster fallback (person has no OMDb equivalent).
@@ -80,7 +82,7 @@ class TMDBAdapter:
     def _details(self, client: httpx.Client, ids: list) -> list[dict]:
         def get(tmdb_id) -> dict:
             params = {"api_key": self._key, "append_to_response": "combined_credits"}
-            resp = client.get(f"{TMDB_BASE}/{_route(self.category_key)}/{tmdb_id}", params=params)
+            resp = client.get(f"{TMDB_BASE}/{self._cfg['route']}/{tmdb_id}", params=params)
             if resp.status_code == 404:
                 return {}  # removed from TMDB; the catalog keeps what it has
             resp.raise_for_status()
@@ -125,7 +127,7 @@ class TMDBAdapter:
             title=title,
             description=description,
             image_url=image_url,
-            source_url=f"https://www.themoviedb.org/{_route(self.category_key)}/{row['id']}",
+            source_url=f"https://www.themoviedb.org/{self._cfg['route']}/{row['id']}",
             metadata=metadata,
         )
 
@@ -155,7 +157,3 @@ def describe_actor(biography: str | None, roles: list[dict]) -> str:
 
 def _title(credit: dict) -> str:
     return credit.get("title") or credit.get("name") or ""
-
-
-def _route(category_key: str) -> str:
-    return {"movies": "movie", "tv": "tv", "actors": "person"}[category_key]

@@ -61,17 +61,17 @@ class LLMClient:
         return providers
 
     def complete_json(
-        self, system: str, user: str, temperature: float = 0.2, model: str | None = None
+        self, system: str, user: str, model: str | None = None
     ) -> str:
         """Send a chat completion requesting a JSON object; return the raw content.
         `model` overrides the primary (OpenAI) provider's model for this one call —
         used to spend a stronger model only where it matters (e.g. song identification).
         """
-        return self._complete(system, user, temperature, json_object=True, model=model)
+        return self._complete(system, user, 0.2, json_object=True, model=model)
 
-    def complete_text(self, system: str, user: str, temperature: float = 0.3) -> str:
+    def complete_text(self, system: str, user: str) -> str:
         """Send a chat completion expecting free-form text (e.g. a HyDE passage)."""
-        return self._complete(system, user, temperature, json_object=False)
+        return self._complete(system, user, 0.3, json_object=False)
 
     def _complete(
         self, system: str, user: str, temperature: float, json_object: bool,

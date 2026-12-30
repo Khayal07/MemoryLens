@@ -43,9 +43,9 @@ def limit_by_ip(scope: str, limit: int, window_seconds: int = 60):
     return dependency
 
 
-def limit_by_user(scope: str, limit: int, window_seconds: int = 60):
+def limit_by_user(scope: str, limit: int):
     def dependency(user: User = Depends(get_current_user)) -> User:
-        hit(f"rl:{scope}:user:{user.id}", limit, window_seconds)
+        hit(f"rl:{scope}:user:{user.id}", limit, 60)
         return user
 
     return dependency

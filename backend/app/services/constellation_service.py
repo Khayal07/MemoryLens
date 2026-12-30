@@ -30,8 +30,6 @@ _MIN_SIMILARITY = 0.55
 
 def build(db: Session, user_id: int) -> ConstellationResponse:
     nodes = _collect_nodes(db, user_id)
-    if not nodes:
-        return ConstellationResponse()
     edges = _similarity_edges(db, [n.id for n in nodes])
     return ConstellationResponse(nodes=nodes, edges=edges)
 

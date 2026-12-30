@@ -3,11 +3,9 @@ document independently), a cross-encoder reads (query, candidate) together, givi
 much sharper relevance — but it's expensive, so we only run it on the fused top-N.
 Local model → free and deterministic."""
 
-from functools import lru_cache
 from threading import Lock
 
 from app.ai.types import Candidate, catalog_text
-from app.core.config import get_settings
 
 
 class CrossEncoderReranker:
@@ -28,8 +26,3 @@ class CrossEncoderReranker:
         for candidate, score in zip(candidates, scores, strict=True):
             candidate.rerank_score = float(score)
         return sorted(candidates, key=lambda c: c.rerank_score, reverse=True)
-
-
-@lru_cache
-def get_reranker() -> CrossEncoderReranker:
-    return CrossEncoderReranker(get_settings().reranker_model)

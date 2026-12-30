@@ -15,6 +15,10 @@ from app.core.metrics import LLM_TOKENS
 
 log = structlog.get_logger()
 
+# Room for a dozen explained matches in Azerbaijani, and a ceiling on what a call can cost.
+MAX_OUTPUT_TOKENS = 2000
+TIMEOUT_SECONDS = 30.0
+
 
 class LLMError(RuntimeError):
     pass
@@ -104,6 +108,7 @@ class LLMClient:
                 {"role": "user", "content": user},
             ],
             "temperature": temperature,
+            "max_tokens": MAX_OUTPUT_TOKENS,
         }
         if json_object:
             payload["response_format"] = {"type": "json_object"}
@@ -113,15 +118,15 @@ class LLMClient:
             "X-Title": "MemoryLens",
         }
         try:
-            with httpx.Client(timeout=60.0) as client:
+            with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
                 resp = client.post(
                     f"{provider.base_url}/chat/completions", json=payload, headers=headers
                 )
                 resp.raise_for_status()
                 data = resp.json()
             usage = data.get("usage") or {}
-            tokens_in = usage.get("prompt_tokens", 0)
-            tokens_out = usage.get("completion_tokens", 0)
+            tokens_in = usage.get("prompt_tokens") or 0
+            tokens_out = usage.get("completion_tokens") or 0
             LLM_TOKENS.labels(effective_model, "input").inc(tokens_in)
             LLM_TOKENS.labels(effective_model, "output").inc(tokens_out)
             log.info(

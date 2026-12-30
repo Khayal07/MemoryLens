@@ -7,9 +7,9 @@
 A memory has 3 to 1000 characters. Repeated spaces and line breaks become one space, the words
 stay as they are.
 
-The embedding model and the reranker only know English, so an Azerbaijani memory is
-translated first. It is recognised by its letters, or by common Azerbaijani words when
-someone types without them ("bir film var idi"). The language model still gets the original
+The embedding model and the reranker only know English, so other memories are translated
+first: those with a letter outside a to z, with a common Azerbaijani word ("bir film var idi"),
+or without any common English word. The language model still gets the original
 text and answers in the language of the page. If the translation fails, the original text is
 searched.
 
@@ -43,16 +43,17 @@ Three calls run in parallel:
 - **Name**: which title is this, from your own knowledge.
 - **Ask**: one question that would separate the candidates.
 
-Replies must be JSON of a fixed shape and are checked with Pydantic. A rating that can't be
-read is asked for once more; the other two are left out. Memory and catalog texts are passed as
+Replies must be JSON of a fixed shape and are checked with Pydantic. A rating that can't be read
+is asked for once more; the other two are left out. Memory and catalog texts are passed as
 marked data, not as instructions, and the model has no tools, so a hidden instruction in a text
-has nothing to act on.
-`tests/test_prompt_injection.py` covers this.
+has nothing to act on. `tests/test_prompt_injection.py` covers this.
 
 OpenAI is asked first, OpenRouter if it fails. If neither answers, the local ranking is the
 result and `degraded` is true.
 
 ## 5. Order the results (`confidence.py`, `matching.py`, `outside.py`)
+
+Results come in the order of the model's rating, or of the reranker if the model didn't answer.
 
 Confidence is a sum: 50 points for the model's rating, 35 for the reranker, 15 for the search.
 Without a rating the other two are scaled up. The page doesn't show the sum, because it is

@@ -1,9 +1,7 @@
-# Data Model
+# Database
 
-Postgres 16 + pgvector. ORM in `backend/app/infra/models.py` (SQLAlchemy 2.0).
-Migrations in `backend/migrations/versions/` (Alembic, run on API startup).
-
-## Design principle
+Postgres 16 with pgvector. The tables are in `backend/app/infra/models.py`, the migrations in
+`backend/migrations/versions/`.
 
 Fields that only one category has live in `items.metadata` (JSONB), so a new category needs an
 adapter and a `categories` row, but no new tables or columns.
@@ -22,35 +20,33 @@ adapter and a `categories` row, but no new tables or columns.
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
-| key | varchar(32) | unique — `movies`, `tv`, `songs`, `books`, `games`, `actors` |
+| key | varchar(32) | unique: `movies`, `tv`, `songs`, `books`, `games`, `actors` |
 | display_name | varchar(64) | |
 | config_json | jsonb | not used any more |
 
-### `items` — the catalog
+### `items`: the catalog
 | Column | Type | Notes |
 |---|---|---|
 | id | int PK | |
 | category_id | FK → categories | indexed |
-| external_id | varchar(128) | source id, or `gpt:<slug>` for free-form answers |
+| external_id | varchar(128) | id in the source, or `gpt:<slug>` for titles from outside the catalog |
 | title | varchar(512) | indexed |
 | description | text | |
-| metadata | jsonb | per-category fields (year, artist, `source`, …) |
-| image_url / source_url | text | poster/cover + external link |
+| metadata | jsonb | year, artist, author and so on, depending on the category |
+| image_url, source_url | text | cover, and the page of the title |
 | created_at | timestamptz | |
 
-Unique `(category_id, external_id)`. A **free-form** answer is materialized here as a
-`gpt:<slug>` row with **no embedding**, so it's invisible to retrieval but still
-saveable/votable.
+Unique: `(category_id, external_id)`. A title the model named and the catalog doesn't have is
+stored as a `gpt:<slug>` row without a vector. It can be saved and voted on, but never found.
 
-### `item_embeddings` — the search index
+### `item_embeddings`: the search index
 | Column | Type | Notes |
 |---|---|---|
 | item_id | FK → items PK | cascade delete |
-| embedding | vector(384) | bge-small-en-v1.5; **HNSW** index |
-| search_tsv | tsvector | keyword index; **GIN** |
+| embedding | vector(384) | from bge-small-en-v1.5, HNSW index |
+| search_tsv | tsvector | for the search by words, GIN index |
 
-Both retrieval legs JOIN this table — which is *why* `gpt:*` rows (no embedding) are
-auto-excluded from search.
+Both searches join this table, so rows without an entry here are never found.
 
 ### `searches`
 | Column | Type | Notes |
@@ -59,7 +55,7 @@ auto-excluded from search.
 | user_id | FK → users (SET NULL) | indexed |
 | category_id | FK → categories | |
 | raw_query | text | |
-| share_token | varchar(22) | unique, nullable — minted on demand |
+| share_token | varchar(22) | unique, empty until the search is shared |
 | response_json | jsonb | the whole answer, which history and shared links show again |
 | created_at | timestamptz | |
 
@@ -80,21 +76,21 @@ auto-excluded from search.
 | user_id | FK → users (CASCADE) | |
 | search_id | FK → searches (SET NULL) | only linked if owned by the voter |
 | item_id | FK → items (CASCADE) | |
-| vote | smallint | +1 / −1 |
+| vote | smallint | 1 or -1 |
+| created_at | timestamptz | |
 
-Unique `(user_id, item_id)` — one vote per user per item (upsert).
+Unique: `(user_id, item_id)`. A second vote replaces the first.
 
-### `collections` / `collection_items`
-Named favourite lists. `collections` unique `(user_id, name)`; `collection_items`
-unique `(collection_id, item_id)`. Both cascade on delete.
+### `collections`, `collection_items`
+Saved titles in named lists. Unique: `(user_id, name)` and `(collection_id, item_id)`. Deleted
+with their user.
 
-### `daily_challenges` / `challenge_attempts`
-- `daily_challenges`: one row per `challenge_date` (unique), an `item_id`, and 3
-  pre-generated `clues` (JSONB). The LLM writes clues once; every player reads the copy.
-- `challenge_attempts`: unique `(user_id, challenge_id)`, tracking `guesses_used` and
-  `solved`.
+### `daily_challenges`, `challenge_attempts`
+- `daily_challenges`: one row per `challenge_date` (unique), an `item_id`, and three
+  `clues` (JSONB). The model writes them once a day for everyone.
+- `challenge_attempts`: one row per player and day with `guesses_used` and `solved`.
 
-## Relationships (text ERD)
+## Relationships
 
 ```
 users 1─* searches 1─* search_results *─1 items *─1 categories
@@ -108,11 +104,10 @@ items 1─1 item_embeddings
 
 | Rev | Adds |
 |---|---|
-| `0001_initial` | users, categories, items, item_embeddings, searches, search_results + vector/tsvector indexes |
+| `0001_initial` | users, categories, items, item_embeddings, searches, search_results, search indexes |
 | `0002_collections` | collections, collection_items |
 | `0003_feedback` | result_feedback |
 | `0004_share` | searches.share_token, searches.response_json |
 | `0005_challenge` | daily_challenges, challenge_attempts |
 
-Migrations run automatically on API start (`alembic upgrade head` in the container
-command). To run manually: `docker compose exec api alembic upgrade head`.
+Both compose files run `alembic upgrade head` before the API starts. The image alone doesn't.

@@ -71,7 +71,7 @@ The core product, built in eight phases.
   [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md).
 - **Security hardening** (`368a316`→`4e1aa5d`): login-required search + per-user rate
   limit & daily quota, feedback IDOR fix, similar-items cap, JWT prod fail-fast,
-  docs/metrics gating, security headers, production compose + non-root images. See
+  docs/metrics gating, security headers, production compose + non-root API image. See
   [SECURITY.md](SECURITY.md).
 - **Documentation**: this `docs/` set.
 
@@ -82,8 +82,8 @@ The core product, built in eight phases.
   the matching catalog sentences, `gpt-6-luna` replaces the discontinued `gpt-4.1-nano`.
 - **Evaluation**: two new query sets, stricter scoring, everything measured again.
   See [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md).
-- **Security**: limits can't be dodged with forged headers or a Redis failure, keys stay out of
-  logs, usage figures are per user, prompt injection tests. See [SECURITY.md](SECURITY.md).
+- **Security**: limits survive forged headers and a Redis failure, keys stay out of logs,
+  usage figures are per user, prompt injection tests. See [SECURITY.md](SECURITY.md).
 - **Interface**: rebuilt from scratch around the matching sentences, with a dark and a light
   theme. The fragment board, the star map with zoom and the confidence rings are gone.
 - **Tests**: integration tests against a real Postgres, and the first frontend tests.

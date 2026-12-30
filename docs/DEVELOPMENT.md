@@ -10,7 +10,7 @@ backend/
   app/infra/      database models, Redis, outside catalogs
   app/ingest/     catalog adapters
   app/core/       settings, limits, errors, logging, passwords and tokens
-  migrations/     Alembic, runs when the API starts
+  migrations/     Alembic, both compose files run them before the API starts
   scripts/        ingest, eval, cover backfills, landing page examples
   eval/           the three query sets and all result files
   tests/          unit tests, and integration tests with a real Postgres
@@ -26,6 +26,8 @@ frontend/
 
 ## Tests
 
+You need Python 3.12 and Node 22.12 or newer.
+
 ```bash
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # .venv/bin on macOS and Linux
@@ -36,21 +38,28 @@ cd ../frontend
 npm install && npm test && npm run build
 ```
 
-Integration tests need a Postgres with pgvector and an empty database. Without
-`TEST_DATABASE_URL` they are skipped:
+Integration tests need a Postgres with pgvector and a database of their own: they empty it, so
+its name must end in `_test`. Without `TEST_DATABASE_URL` they are skipped:
 
 ```bash
 docker compose exec postgres createdb -U memorylens memorylens_test
 export TEST_DATABASE_URL=postgresql+psycopg://memorylens:memorylens@localhost:5432/memorylens_test
 ```
 
+In PowerShell the second line is `$env:TEST_DATABASE_URL = "..."`.
+
 No test calls a paid API.
 
 ## Good to know
 
-- Changing `.env` needs `docker compose up -d --force-recreate api`. A restart keeps the old values.
+- Changing `.env` needs `docker compose up -d --force-recreate api`. A restart keeps the old
+  values.
 - The frontend container mounts `src`, `public` and `index.html`. After changing
   `package.json` or `vite.config.ts`, run `docker compose up -d --build frontend`.
 - Answers are cached for ten minutes. When testing prompts, change a word in the memory.
-- `python -m scripts.save_examples en` records the landing page examples again (six searches,
-  less than a cent).
+- The landing page shows recorded answers. To record them again (six searches per language, less
+  than a cent), use Git Bash or another Unix shell, because PowerShell 5 writes UTF-16:
+
+  ```bash
+  docker compose exec -T api python -m scripts.save_examples en > frontend/src/examples/en.json
+  ```

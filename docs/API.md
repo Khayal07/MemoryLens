@@ -7,16 +7,16 @@ http://localhost:8000/docs.
 tokens 7 days. Everything needs a login except register, login, refresh, shared searches,
 similar items and health.
 
-**Errors** always look like `{"error": {"code": "not_found", "message": "..."}}`.
+**Errors** look like `{"error": {"code": "not_found", "message": "..."}}`.
 
 | Status | Code | When |
 |---|---|---|
 | 401 | `unauthorized` | no token, an expired one, or a wrong password |
 | 404 | `not_found` | also for things that belong to someone else |
-| 409 | `conflict` | email or collection name already taken |
+| 409 | `conflict` | email or collection name already taken, or a guess for a finished challenge |
 | 413 | `http_error` | body over 64 KB |
-| 422 | `validation_error` | the message names the field, never the value |
-| 429 | `rate_limited` | too many requests, wait a minute |
+| 422 | `validation_error` | the message names the field, not the value |
+| 429 | `rate_limited` | too many requests: wait a minute, 15 minutes for logins to one account, an hour for sign-ups |
 | 429 | `daily_limit` | no searches left today |
 | 500 | `internal_error` | details are only in the log, under the `X-Request-ID` of the reply |
 
@@ -65,7 +65,7 @@ similar items and health.
       ],
       "ranks": {"meaning": 1, "words": 12, "close_reading": 1},  // null: the model named it
       "reason": "This is Finding Nemo: ...",                      // written by the model
-      "confidence": 75.1,            // decides the order, not a probability
+      "confidence": 75.1,            // not a probability; results are ordered by the model's rating
       "breakdown": {"llm": 50.0, "rerank": 10.1, "retrieval": 15.0},
       "confidence_note": null
     }
@@ -105,8 +105,8 @@ searches that really run count towards the day.
 |---|---|---|
 | GET | `/constellation` | `nodes` (best matches and saved items, at most 60) and `edges` between similar ones |
 | GET | `/analytics` | counts for the user's own searches and votes |
-| GET | `/challenge/today` | the clues earned so far; the answer only once the day is finished |
-| POST | `/challenge/guess` | takes `guess`; the same shape, plus `correct` |
+| GET | `/challenge/today` | the clues earned so far; the answer only after a right guess or three wrong ones |
+| POST | `/challenge/guess` | takes `number` (of the challenge shown) and `guess`; the same shape, plus `correct` |
 
 ## Operations
 
@@ -118,4 +118,5 @@ searches that really run count towards the day.
 | POST | `/admin/ingest` | `category`, `source`, `limit` |
 | POST | `/admin/backfill/song-covers` | fills missing covers |
 
-The admin paths need `ADMIN_TOKEN` to be set, sent as `X-Admin-Token`. Without it they answer 404.
+The admin paths need `ADMIN_TOKEN` to be set, sent as `X-Admin-Token`. Without it they answer
+404.

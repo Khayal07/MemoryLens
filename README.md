@@ -12,10 +12,11 @@ A keyword search needs words from the title or the description, and those are ex
 forgot. A language model can guess, but it sounds just as sure when it is wrong, and it can't
 show where the answer comes from.
 
-So Misremember searches a real catalog of 2,723 titles first and uses the model to judge what
-was found. The reason under a result is a quote from the catalog next to your own words, not
-something the model wrote. If the model knows a title the catalog doesn't have, the page
-says so.
+So Misremember searches a real catalog first (2,723 titles in December 2026) and uses the model
+to judge what was found. The reason under a result is a quote from the catalog next to your own
+words. A sentence written by the model is added only if the two share no words, if the memory
+was translated, or if the search missed the title and the model named it. If the title isn't in
+the catalog at all, the page says so.
 
 ## How it works
 
@@ -66,12 +67,13 @@ How to read this:
 - The first version often named the right title but didn't connect it to the catalog, so there
   was nothing to show as a reason. That is the main improvement.
 - The queries describe well-known titles, and the model knows most of them. In 14 of the 48
-  development queries the search alone missed and the model's knowledge found the entry.
+  development queries the search alone didn't put the right title first, and the model did.
   Expect less for obscure titles.
-- The sets are small: one query is about 2 points. Changes were chosen on a third set of 96
-  queries, the held-out set only checks them.
+- The sets are small: one query is about 2 points. Changes were chosen on the development set
+  and, later, on a third set of 96 queries. The held-out set was only used to check.
 - The held-out set has 12 Azerbaijani queries. The search alone puts 1 of them first, because
-  these numbers leave the translation out; the whole pipeline all 12.
+  these numbers leave the translation out. The whole pipeline puts all 12 first with
+  `gpt-6-luna`, and 9 with `gpt-4o-mini`.
 - The first version ran with `gpt-4.1-nano`, which no longer exists, so it was measured with
   `gpt-4o-mini`.
 
@@ -86,13 +88,15 @@ You need Docker.
 cp .env.example .env          # add OPENAI_API_KEY, and TMDB_API_KEY and RAWG_API_KEY for the full catalog
 docker compose up --build -d
 docker compose exec api python -m scripts.ingest --all
+docker compose exec api python -m scripts.backfill_song_covers
 ```
 
 Open http://localhost:5173 and create an account. The first search takes longer, because the
 local models are loaded then.
 
 Books and songs load without a key. Movies, TV, games and actors get a sample of 5 to 8 items
-each if their key is missing; TMDB and RAWG keys are free.
+each if their key is missing; TMDB and RAWG keys are free. With keys, up to 1000 titles per
+category are loaded, so your catalog won't have exactly the size above.
 
 If port 5432 or 6379 is taken, set `POSTGRES_HOST_PORT` or `REDIS_HOST_PORT` in `.env`.
 
@@ -103,8 +107,13 @@ database ports:
 
 ```bash
 cp .env.example .env.prod     # then set the values below
-docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod exec api python -m scripts.ingest --all
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod exec api python -m scripts.backfill_song_covers
 ```
+
+`-p` gives it a database of its own. Without it, it would share one with the development
+version in the same folder, and Postgres keeps the password it was created with.
 
 | Setting | Value |
 |---|---|
@@ -113,11 +122,18 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 | `POSTGRES_USER`, `POSTGRES_PASSWORD` | your own, also inside `DATABASE_URL` |
 | `REDIS_PASSWORD` | your own, also inside `REDIS_URL`: `redis://:<password>@redis:6379/0` |
 | `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
+| `TMDB_API_KEY`, `RAWG_API_KEY` | for the full catalog |
 
-The site is on port 8080. Put a proxy with TLS in front of it.
+The site is on port 8080 of the machine itself, not open to the network. Put a proxy with TLS in
+front of it, and tell `frontend/nginx.conf` about that proxy, as
+[docs/SECURITY.md](docs/SECURITY.md) explains.
 
-It also runs on Vercel (`frontend/`, see `vercel.json`) with the API on Railway. Then set
-`CLIENT_IP_HEADER`, as [docs/SECURITY.md](docs/SECURITY.md) explains.
+It also runs on Vercel (`frontend/`) with the API on Railway:
+
+1. Put the address of **your** API into `frontend/vercel.json`. The one in there is mine.
+2. Start the API with `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+3. Set `CLIENT_IP_HEADER`, and `ADMIN_TOKEN` to load the catalog with
+   `POST /api/v1/admin/ingest`, see [docs/API.md](docs/API.md).
 
 ---
 

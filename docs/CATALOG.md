@@ -25,6 +25,7 @@ docker compose exec api python -m scripts.backfill_song_covers
 docker compose exec api python -m scripts.backfill_posters                    # needs OMDB_API_KEY
 ```
 
+`--limit` is per category and 1000 by default, so a new catalog is larger than the one above.
 A category without its key loads a small built-in sample instead (5 to 8 items, songs all
 46). `--source fixture` forces the sample, `--source live` forces the outside catalog.
 
@@ -39,8 +40,8 @@ blurb:
 
 - **Actors**: the biography plus the roles they are known for and what those films are about.
   People remember "the one who plays Neo", not where someone was born.
-- **Books**: the description, the first sentence and the subjects of the work. Titles are the
-  English ones.
+- **Books**: the description, or the first sentence if there is none, or else the subjects.
+  Plus the author. Titles are the English ones.
 - **Songs**: what the song is about, plus title and artist.
 
 ## Titles from outside the catalog

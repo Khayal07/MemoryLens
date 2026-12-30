@@ -10,7 +10,7 @@
     ├── Postgres 16 + pgvector  catalog, vectors, keyword index, users, searches
     ├── Redis                   answer cache and request limits
     ├── local models            embeddings and reranker, on the CPU
-    └── OpenAI → OpenRouter     translation, rating, naming, one question
+    └── OpenAI → OpenRouter     translation, song names, rating, naming, one question
 ```
 
 ## The search
@@ -27,14 +27,15 @@
 6. For each part of the memory, find the closest sentence of the catalog text. This is what
    the page shows as the reason.
 
-Steps 2, 3 and 6 run locally and cost nothing. If the model doesn't answer, the search
-returns the local ranking and says so (`degraded`).
+Steps 2, 3 and 6 run locally and cost nothing, except that for songs the model names a title
+before step 2. If the model doesn't answer, the search returns the local ranking and says so
+(`degraded`).
 
 ## Decisions worth knowing
 
 - **Evidence is computed, not written.** The sentences next to a result come from the same
   embedding model that found it. A language model can invent a reason, a quote from the
-  catalog can't be invented.
+  catalog can't be invented. The model's own words are only added where a quote isn't enough.
 - **Titles from outside the catalog are stored but never searched.** They get a row without
   a vector, so they can be saved and shared but can't show up as catalog matches.
 - **The database connection is given back while the model is thinking.** Calls take seconds,
@@ -48,7 +49,11 @@ returns the local ranking and says so (`degraded`).
 
 ## Adding a category
 
-Add it to `backend/app/domain/categories.py`, write an adapter in `backend/app/ingest/`, and
-run `python -m scripts.ingest --category <key>`. Fields that only one category has live in
-`items.metadata`, so the tables stay the same. The frontend needs the key in
-`lib/types.ts` and its name in both files of `i18n/`.
+1. Add it to `backend/app/domain/categories.py`, and its row to the database with a migration.
+2. Write an adapter in `backend/app/ingest/` and add it to `registry.py` there.
+3. Add an image lookup in `backend/app/ai/outside.py`.
+4. In the frontend, add the key to `lib/types.ts`, its name and two example memories to both
+   files of `i18n/`, and an answer to both files of `examples/`.
+5. Run `python -m scripts.ingest --category <key>`.
+
+Fields that only one category has live in `items.metadata`, so the tables stay the same.

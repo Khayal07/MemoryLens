@@ -94,3 +94,5 @@ The core product, built in eight phases.
 - **Hosting**: runs on Vercel with Neon and Upstash. Limits are counted in Postgres while Redis is
   down, a sleeping database gets a second try, and the page says when the server is waking up.
   `scripts.load_catalog` copies the local catalog into a hosted database.
+- **Visits**: Vercel Web Analytics counts page views, without cookies. Share links and search numbers
+  are removed before anything is sent.

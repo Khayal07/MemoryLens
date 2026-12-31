@@ -6,6 +6,7 @@ import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { LanguageProvider } from "./i18n/LanguageContext";
 import { ApiError } from "./lib/api";
+import { countVisits } from "./lib/visits";
 import "./styles/base.css";
 import "./styles/glass.css";
 import "./styles/result.css";
@@ -20,6 +21,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+countVisits();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

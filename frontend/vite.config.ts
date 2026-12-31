@@ -6,6 +6,8 @@ const apiTarget = process.env.VITE_API_PROXY ?? "http://localhost:8000";
 
 export default defineConfig({
   plugins: [react()],
+  // Vercel sets VERCEL=1 while it builds. See src/lib/visits.ts.
+  define: { __ON_VERCEL__: JSON.stringify(process.env.VERCEL === "1") },
   // Small fonts would be inlined as data: URLs, which the content security policy blocks.
   build: { assetsInlineLimit: 0 },
   server: {

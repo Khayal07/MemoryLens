@@ -13,6 +13,7 @@
 | Forged addresses to dodge limits | Only the header named in `CLIENT_IP_HEADER` is trusted, and the proxy in front of the API must overwrite it. The website on Vercel adds the visitor's address together with `ORIGIN_SECRET`; without the right secret that address is ignored. `tests/test_rate_limit.py` and `frontend/tests/middleware.test.ts` try to forge both. The limits per account don't depend on it. |
 | Oversized requests | Bodies over 64 KB are refused, also when they don't announce their size. |
 | Keys in logs | Request URLs of outside catalogs carry keys, so they are not logged. |
+| Private addresses in the visitor statistics | Vercel Web Analytics gets page views only. Share tokens, search ids and everything after `?` are cut off in the browser first. `frontend/tests/visits.test.ts` |
 | Errors that say too much | Unexpected errors answer with one fixed sentence. Validation errors don't repeat what was sent, because it can be a password. |
 | A deployment with default settings | Anything but `ENV=development` counts as production: the API refuses to start with the default `JWT_SECRET`, hides `/docs`, and closes `/metrics` and `/admin` unless they have a token. |
 

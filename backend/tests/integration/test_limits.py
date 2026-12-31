@@ -1,5 +1,6 @@
 """While Redis is down, the database counts the requests."""
 
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -42,3 +43,18 @@ def test_accounts_share_a_daily_total(db, monkeypatch, no_redis):
     rate_limit.charge_search(2)
     with pytest.raises(RateLimitedError, match="search limit for today"):
         rate_limit.charge_search(3)
+
+
+def test_cleaning_up_waits_for_nobody(db, no_redis):
+    """Otherwise two requests could wait for each other's counter."""
+    rate_limit.hit("other", limit=1, window_seconds=60)
+    db.execute(text("update rate_limits set expires_at = now()"))
+    db.commit()
+    db.execute(text("select 1 from rate_limits for update"))  # another request counts on it
+    with ThreadPoolExecutor(1) as pool:
+        mine = pool.submit(rate_limit.hit, "mine", limit=1, window_seconds=60)
+        try:
+            mine.result(timeout=5)
+        finally:
+            db.rollback()
+    assert set(db.scalars(select(RateLimit.key))) == {"mine", "other"}

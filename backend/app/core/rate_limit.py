@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import redis
 import structlog
 from fastapi import Request
-from sqlalchemy import case, delete, func
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
@@ -86,10 +86,13 @@ def _count_in_database(key: str, window_seconds: int) -> int:
         )
         .returning(RateLimit.count)
     )
+    # Rows that another request is counting on right now are left for the next time. Waiting
+    # for them could end with two requests waiting for each other.
+    ended = select(RateLimit.key).where(over).with_for_update(skip_locked=True)
     with _counters.begin() as connection:
         used = connection.execute(count).scalar_one()
         if used == 1:
-            connection.execute(delete(RateLimit).where(over))
+            connection.execute(delete(RateLimit).where(RateLimit.key.in_(ended)))
     return used
 
 
@@ -98,11 +101,14 @@ def client_ip(request: Request) -> str:
     believed: the one our website sends together with ORIGIN_SECRET, and the one that the
     server in front of the API overwrites (CLIENT_IP_HEADER)."""
     settings, headers = get_settings(), request.headers
-    if settings.origin_secret and token_matches(
-        headers.get("x-origin-secret"), settings.origin_secret
-    ):
-        if visitor := headers.get("x-visitor-ip"):
+    if visitor := headers.get("x-visitor-ip"):
+        if settings.origin_secret and token_matches(
+            headers.get("x-origin-secret"), settings.origin_secret
+        ):
             return visitor.strip()
+        # Either forged, or ORIGIN_SECRET is not the same in both projects. Then all visitors
+        # of the website count as one.
+        log.warning("client_ip.origin_secret_wrong")
     if settings.client_ip_header and (value := headers.get(settings.client_ip_header)):
         return value.strip()
     return request.client.host if request.client else "unknown"

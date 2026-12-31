@@ -11,7 +11,7 @@ backend/
   app/ingest/     catalog adapters
   app/core/       settings, limits, errors, logging, passwords and tokens
   migrations/     Alembic, both compose files run them before the API starts
-  scripts/        ingest, eval, cover backfills, landing page examples
+  scripts/        ingest, eval, cover backfills, landing page examples, copying the catalog
   eval/           the three query sets and all result files
   tests/          unit tests, and integration tests with a real Postgres
 frontend/
@@ -21,6 +21,7 @@ frontend/
   src/lib/        API client, evidence, links, small hooks
   src/i18n/       all texts, English and Azerbaijani
   src/examples/   recorded answers for the landing page
+  middleware.ts   runs on Vercel in front of /api and adds the visitor's address
   tests/          tests for the logic in lib and i18n
 ```
 
@@ -30,8 +31,8 @@ You need Python 3.12 and Node 24.
 
 ```bash
 cd backend
-python -m venv .venv && .venv/Scripts/pip install -e ".[ai,dev]"   # .venv/bin on macOS and Linux
-.venv/Scripts/python scripts/fetch_models.py                      # 225 MB into backend/models
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]" uv   # .venv/bin on macOS and Linux
+.venv/Scripts/uv run scripts/fetch_models.py                      # downloads 225 MB, keeps 160
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/ruff check .
 

@@ -33,8 +33,8 @@ Books and song covers need no key.
 | Variable | Default | Notes |
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `memorylens` | For the Postgres container. Change them in production. |
-| `DATABASE_URL` | the same on `localhost:5432` | `.env.example` has the address inside Docker. |
-| `REDIS_URL` | `redis://localhost:6379/0` | With a password: `redis://:<password>@redis:6379/0`. |
+| `DATABASE_URL` | the same on `localhost:5432` | `.env.example` has the address inside Docker. `postgresql://` works as well. With a connection pooler, use its address here. |
+| `REDIS_URL` | `redis://localhost:6379/0` | With a password: `redis://:<password>@redis:6379/0`. `rediss://` uses TLS and checks the certificate. |
 | `REDIS_PASSWORD` | none | For the Redis container, production only. |
 | `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` | `5432`, `6379` | Ports on your machine, development only. |
 
@@ -54,6 +54,7 @@ Books and song covers need no key.
 | `SEARCH_DAILY_QUOTA` | `50` | Searches per user and day. Cached answers don't count. |
 | `SEARCH_DAILY_TOTAL` | `1000` | Searches per day for all users together. |
 | `CLIENT_IP_HEADER` | none | Header in which your proxy sends the visitor's address, see [SECURITY.md](SECURITY.md). |
+| `ORIGIN_SECRET` | none | Only on Vercel: the same random value for website and API, so the API believes the address the website sends. |
 | `METRICS_TOKEN` | none | Sent as `X-Metrics-Token`. Blank: `/metrics` is open in development and off in production. |
 | `ADMIN_TOKEN` | none | Sent as `X-Admin-Token`. Blank: `/admin` doesn't exist. |
 

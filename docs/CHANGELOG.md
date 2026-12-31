@@ -91,3 +91,6 @@ The core product, built in eight phases.
 - **Local models**: ONNX Runtime instead of PyTorch, with the same weights and the same results.
   The model files are part of the image. `EMBEDDING_MODEL` and `RERANKER_MODEL` are gone, their
   versions are pinned in `backend/scripts/fetch_models.py`.
+- **Hosting**: runs on Vercel with Neon and Upstash. Limits are counted in Postgres while Redis is
+  down, a sleeping database gets a second try, and the page says when the server is waking up.
+  `scripts.load_catalog` copies the local catalog into a hosted database.

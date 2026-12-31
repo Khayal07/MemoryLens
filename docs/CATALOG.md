@@ -34,6 +34,17 @@ Running it again updates items and never duplicates them: an item is identified 
 category and its id in the source. The vector and the keyword index of each item are written
 at the same time, so a search only reads the database.
 
+## Copying it to a hosted database
+
+```bash
+docker compose exec api python -m scripts.load_catalog
+```
+
+It asks for the address of the other database and doesn't show it. Then it creates or updates the
+tables there and copies every item with its vector, so nothing is downloaded or calculated again.
+A second run writes only what has changed. It never deletes anything, and accounts, searches and
+titles from outside the catalog stay at home. The 2,723 items take 27 MB.
+
 ## What text is stored
 
 The search can only match what the text says, so the adapters collect more than the short

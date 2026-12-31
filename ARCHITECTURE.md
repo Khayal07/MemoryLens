@@ -42,8 +42,12 @@ before step 2. If the model doesn't answer, the search returns the local ranking
   and a few slow searches would otherwise use up the pool.
 - **The local models are part of the image**, in pinned versions with checksums. Nothing is
   downloaded when the app starts, and the vectors keep fitting the ones in the database.
-- **Limits survive a Redis failure.** Counters move to process memory, because an outage
-  must not open the paid search or the login.
+- **Limits survive a Redis failure.** Counters move to Postgres, because an outage must not open
+  the paid search or the login.
+- **Nothing is kept in the process that another copy would need**, and no work is left for after
+  the answer. So the API can run as a function that is started, copied and frozen at any time.
+- **A sleeping database is given a second try.** If it still doesn't answer, the reply is a 503
+  that the page can explain.
 - **Past answers are stored whole.** History and shared links show what was found then,
   without running or paying for the search again.
 - **One category per search.** It is a filter in SQL, so a film search never returns a song.

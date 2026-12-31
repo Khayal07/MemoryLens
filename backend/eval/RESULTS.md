@@ -111,6 +111,10 @@ On a restored copy of the database `heldout` gives .650 instead of .633, with Py
 large categories Postgres may choose its approximate vector index, and a restored database builds
 that index in another order. One query more or less after moving the database is normal.
 
+Later the same day the embedding model was stored as float16, 67 instead of 133 MB. Its weights fit
+into float16 without rounding and are turned back while loading, so the vectors stay the same: 547
+texts gave identical numbers. The reranker would lose a little, so it stays as it is.
+
 ## What helped
 
 - **Better catalog text.** Actors had only a biography, books often only a list of subjects.

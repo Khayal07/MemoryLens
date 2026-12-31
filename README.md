@@ -141,12 +141,34 @@ The site is on port 8080 of the machine itself, not open to the network. Put a p
 front of it, and tell `frontend/nginx.conf` about that proxy, as
 [docs/SECURITY.md](docs/SECURITY.md) explains.
 
-It also runs on Vercel (`frontend/`) with the API on Railway:
+### On Vercel
 
-1. Put the address of **your** API into `frontend/vercel.json`. The one in there is mine.
-2. Start the API with `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-3. Set `CLIENT_IP_HEADER`, and `ADMIN_TOKEN` to load the catalog with
-   `POST /api/v1/admin/ingest`, see [docs/API.md](docs/API.md).
+Website and API are two Vercel projects from this repository. Postgres is at Neon and Redis at
+Upstash. All of them have a free plan that is enough for a small site.
+
+1. Create a Neon database and an Upstash Redis in Frankfurt, where `backend/vercel.json` puts the
+   API.
+2. Copy your local catalog into Neon with `docker compose exec api python -m scripts.load_catalog`.
+   It asks for the address, creates the tables and can be run again after changes.
+3. Create a project with the root directory `backend` and these variables:
+
+   | Variable | Value |
+   |---|---|
+   | `ENV` | `production` |
+   | `JWT_SECRET` | `openssl rand -hex 32` |
+   | `DATABASE_URL` | Neon's address with `-pooler` in it |
+   | `REDIS_URL` | Upstash's address, starting with `rediss://` |
+   | `CLIENT_IP_HEADER` | `x-real-ip` |
+   | `ORIGIN_SECRET` | another `openssl rand -hex 32` |
+   | `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
+   | `VERCEL_SUPPORT_LARGE_FUNCTIONS` | `0` |
+
+4. Put the address of that project into `frontend/vercel.json`, in place of
+   `put-the-api-address-here.invalid`.
+5. Create a second project with the root directory `frontend` and the same `ORIGIN_SECRET`.
+
+The API with its models takes 355 of the 500 MiB that Vercel allows. After a quiet time the first
+request waits until the packages are installed and the models are loaded. The page says so.
 
 ---
 

@@ -112,7 +112,7 @@ searches that really run count towards the day.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/health`, `/readyz` | `/readyz` is 503 if Postgres or Redis is down |
+| GET | `/health`, `/readyz` | `/health` also shows the address the limits count for. `/readyz` is 503 if Postgres or Redis is down |
 | GET | `/metrics` | Prometheus. In production only with `METRICS_TOKEN` set, sent as `X-Metrics-Token` |
 | GET | `/admin/catalog/stats` | rows per category |
 | POST | `/admin/ingest` | `category`, `source`, `limit` |

@@ -1,3 +1,8 @@
+FROM python:3.12-slim AS models
+RUN pip install --no-cache-dir uv
+COPY scripts/fetch_models.py /
+RUN uv run /fetch_models.py /models
+
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -5,8 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
     MODEL_DIR=/opt/models
 
 # Outside /app, which docker-compose.yml covers with the source folder.
-COPY scripts/fetch_models.py /tmp/
-RUN python /tmp/fetch_models.py "$MODEL_DIR"
+COPY --from=models /models /opt/models
 
 WORKDIR /app
 

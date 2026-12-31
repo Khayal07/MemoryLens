@@ -29,14 +29,14 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install ".[ai,dev]"
+        run: pip install uv ".[ai,dev]"
       - name: Keep the local models between runs
         uses: actions/cache@v4
         with:
           path: backend/models
           key: models-${{ hashFiles('backend/scripts/fetch_models.py') }}
       - name: Fetch the local models
-        run: python scripts/fetch_models.py
+        run: uv run scripts/fetch_models.py
       - name: Ruff
         run: ruff check .
       - name: Pytest

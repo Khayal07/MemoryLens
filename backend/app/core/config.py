@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Header in which our own reverse proxy sends the client address, e.g. "x-real-ip".
     # Blank means the socket peer. Set it only if the proxy overwrites that header.
     client_ip_header: str = ""
+    # Shared with frontend/middleware.ts, which sends the visitor's address along with it.
+    # Needed if the website and the API are separate projects.
+    origin_secret: str = ""
     # Shared secret guarding /metrics in production (sent as X-Metrics-Token). Blank
     # in development leaves the endpoint open for local Prometheus scraping.
     metrics_token: str = ""

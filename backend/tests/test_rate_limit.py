@@ -70,9 +70,33 @@ def test_forwarded_headers_from_the_caller_are_ignored():
     assert rate_limit.client_ip(spoofed) == "1.2.3.4"
 
 
-def test_configured_proxy_header_is_used(monkeypatch):
-    settings = SimpleNamespace(client_ip_header="x-real-ip")
+def _use(monkeypatch, client_ip_header: str = "", origin_secret: str = "") -> None:
+    settings = SimpleNamespace(client_ip_header=client_ip_header, origin_secret=origin_secret)
     monkeypatch.setattr(rate_limit, "get_settings", lambda: settings)
+
+
+def test_configured_proxy_header_is_used(monkeypatch):
+    _use(monkeypatch, client_ip_header="x-real-ip")
     request = _request({"x-real-ip": "5.6.7.8", "x-forwarded-for": "9.9.9.9"})
     assert rate_limit.client_ip(request) == "5.6.7.8"
     assert rate_limit.client_ip(_request()) == "1.2.3.4"
+
+
+@pytest.mark.parametrize(
+    ("sent", "believed"),
+    [
+        ({"x-origin-secret": "s3cret", "x-visitor-ip": "7.7.7.7"}, "7.7.7.7"),
+        ({"x-origin-secret": "guess", "x-visitor-ip": "7.7.7.7"}, "5.6.7.8"),
+        ({"x-visitor-ip": "7.7.7.7"}, "5.6.7.8"),
+        ({"x-origin-secret": "s3cret"}, "5.6.7.8"),
+    ],
+)
+def test_visitor_address_needs_the_secret_of_the_website(monkeypatch, sent, believed):
+    _use(monkeypatch, client_ip_header="x-real-ip", origin_secret="s3cret")
+    assert rate_limit.client_ip(_request({"x-real-ip": "5.6.7.8", **sent})) == believed
+
+
+def test_without_a_secret_nobody_can_name_the_visitor(monkeypatch):
+    _use(monkeypatch, client_ip_header="x-real-ip")
+    request = _request({"x-real-ip": "5.6.7.8", "x-origin-secret": "", "x-visitor-ip": "7.7.7.7"})
+    assert rate_limit.client_ip(request) == "5.6.7.8"

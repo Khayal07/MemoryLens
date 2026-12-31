@@ -2,13 +2,14 @@
 Redis; it returns 503 if a dependency is down so orchestrators hold traffic."""
 
 import redis
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from app.core import metrics
 from app.core.config import get_settings
 from app.core.errors import NotFoundError, UnauthorizedError
+from app.core.rate_limit import client_ip
 from app.core.security import token_matches
 from app.infra.db import engine
 from app.infra.redis import get_redis
@@ -17,8 +18,10 @@ router = APIRouter()
 
 
 @router.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(request: Request) -> dict[str, str]:
+    """After a deployment `your_address` shows if the limits see the visitor's own address
+    or the one of a proxy, which all visitors would share."""
+    return {"status": "ok", "your_address": client_ip(request)}
 
 
 @router.get("/readyz")

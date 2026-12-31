@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
 from app.core.errors import DailyLimitError, RateLimitedError
+from app.core.security import token_matches
 from app.infra.db import make_engine
 from app.infra.models import RateLimit
 from app.infra.redis import get_redis, note_redis_failure, redis_unavailable
@@ -93,9 +94,15 @@ def _count_in_database(key: str, window_seconds: int) -> int:
 
 
 def client_ip(request: Request) -> str:
-    """The socket peer, or the header our own proxy sets (CLIENT_IP_HEADER). Any other
-    forwarding header comes from the caller and could be used to dodge limits."""
-    header = get_settings().client_ip_header
-    if header and (value := request.headers.get(header)):
+    """The address the limits count for. A caller can send any header, so only two are
+    believed: the one our website sends together with ORIGIN_SECRET, and the one that the
+    server in front of the API overwrites (CLIENT_IP_HEADER)."""
+    settings, headers = get_settings(), request.headers
+    if settings.origin_secret and token_matches(
+        headers.get("x-origin-secret"), settings.origin_secret
+    ):
+        if visitor := headers.get("x-visitor-ip"):
+            return visitor.strip()
+    if settings.client_ip_header and (value := headers.get(settings.client_ip_header)):
         return value.strip()
     return request.client.host if request.client else "unknown"

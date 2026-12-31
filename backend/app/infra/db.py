@@ -1,16 +1,50 @@
 """Database engine and session factory."""
 
+import time
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+import psycopg
+import structlog
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 
-settings = get_settings()
+log = structlog.get_logger()
 
-engine = create_engine(
-    settings.database_url, pool_pre_ping=True, connect_args={"connect_timeout": 5}
+
+def make_engine(url: str, **options) -> Engine:
+    engine = create_engine(
+        url,
+        # A connection pooler can hand every transaction to another server connection, and
+        # statements prepared on one don't exist on the next.
+        connect_args={"connect_timeout": 5, "prepare_threshold": None},
+        **options,
+    )
+    event.listen(engine, "do_connect", _first_try)
+    return engine
+
+
+def _first_try(dialect, _record, args, kwargs):
+    """Hosted databases sleep when nobody uses them, and the first connection can fail while
+    they wake up. Returning nothing makes SQLAlchemy connect itself, which is the second try."""
+    try:
+        return dialect.connect(*args, **kwargs)
+    except psycopg.OperationalError:
+        log.warning("db.connecting_again")
+        time.sleep(0.5)
+
+
+# Small, because on Vercel every running copy of the app has its own pool. Searches give their
+# connection back while the language model answers. A sleeping database drops its connections,
+# so old ones are replaced and each one is checked before it is used.
+engine = make_engine(
+    get_settings().database_url,
+    pool_size=2,
+    max_overflow=4,
+    pool_timeout=10,
+    pool_recycle=240,
+    pool_pre_ping=True,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

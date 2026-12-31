@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException
 
 from app.api.v1 import (
@@ -19,6 +21,7 @@ from app.core.config import get_settings
 from app.core.errors import (
     AppError,
     app_error_handler,
+    database_error_handler,
     http_exception_handler,
     request_validation_handler,
 )
@@ -56,6 +59,8 @@ app.add_middleware(
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, request_validation_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(OperationalError, database_error_handler)
+app.add_exception_handler(PoolTimeoutError, database_error_handler)
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 for module in (

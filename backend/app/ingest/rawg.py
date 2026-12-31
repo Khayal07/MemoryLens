@@ -14,8 +14,6 @@ DETAIL_URL = "https://api.rawg.io/api/games/{id}"
 
 
 class RAWGAdapter:
-    category_key = "games"
-
     def __init__(self) -> None:
         self._key = get_settings().rawg_api_key
 
@@ -24,7 +22,7 @@ class RAWGAdapter:
             raise RuntimeError("RAWG_API_KEY is not set")
         fetched = 0
         page = 1
-        with httpx.Client(timeout=30.0, headers={"User-Agent": "MemoryLens/0.1"}) as client:
+        with httpx.Client(timeout=30.0, headers={"User-Agent": "Misremember/0.1"}) as client:
             while fetched < limit:
                 resp = client.get(
                     LIST_URL,

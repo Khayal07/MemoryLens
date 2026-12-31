@@ -1,206 +1,183 @@
-# MemoryLens
+# Misremember
 
-Find things you only partially remember. Describe a fragment — *"twelve people voting in one room"* — and MemoryLens returns the most likely real titles, grounded in a real catalog, with confidence scores and explanations.
+**Misremember it. We'll still find it.**
 
-> AI course final project, built as a production-grade SaaS.
+You remember a scene but not the title: *"twelve people arguing in one room over a verdict"*.
+Misremember finds the movie, TV show, song, book, game or actor, and shows which sentences of
+its catalog match which part of your memory. In English and Azerbaijani.
 
-## Categories
+![An answer: the poster of Finding Nemo, and next to it what the user wrote above the catalog sentences that match it, with the shared words marked](docs/images/answer.webp)
 
-🎬 Movies · 📺 TV Series · 🎵 Songs · 📚 Books · 🎮 Games · 👤 Actors
+## The problem
 
-You pick a category first; it becomes a hard retrieval filter. The AI ranks and explains real candidates — it never invents titles. When a query clearly belongs to another category, the UI offers a soft "switch?" suggestion. When no catalog item is a confident match, the AI names the real title from world knowledge instead (marked "AI knowledge").
+A keyword search needs words from the title or the description, and those are exactly what you
+forgot. A language model can guess, but it sounds just as sure when it is wrong, and it can't
+show where the answer comes from.
 
-## Stack
+So Misremember searches a real catalog first (2,723 titles in December 2026) and uses the model
+to judge what was found. The reason under a result is a quote from the catalog next to your own
+words. A sentence written by the model is added only if the two share no words, if the memory
+was translated, or if the search missed the title and the model named it. If the title isn't in
+the catalog at all, the page says so.
 
-| Layer | Tech |
+![Three phone screens: the start page, a result with the lens of the tab bar being dragged, and the light theme](docs/images/phone.webp)
+
+<details>
+<summary>The start page in Azerbaijani</summary>
+
+![The start page in Azerbaijani, light theme, with an example that was translated for the search](docs/images/landing-az.webp)
+
+</details>
+
+## How it works
+
+```
+ memory ─► translate if needed
+            │
+            ├─► search by meaning (pgvector) ─┐
+            └─► search by words (Postgres) ───┴─► merge ─► cross-encoder reads the best 30
+                                                                   │ keeps 12
+                    language model: rate the 12, name a title, ask one question
+                                                                   │
+              order the results ─► find the matching sentences ─► answer
+```
+
+| Part | Built with |
 |---|---|
-| Backend | FastAPI (Python 3.12) |
-| Frontend | React + Vite + TypeScript + Tailwind v4 + framer-motion |
-| Store + Vectors | Postgres 16 + pgvector |
-| Cache / rate-limit | Redis |
-| Embeddings / rerank | sentence-transformers (local, bge + cross-encoder) |
-| LLM reasoning | OpenAI `gpt-4.1-nano` (primary) → OpenRouter (fallback) |
-| Infra | Docker Compose |
+| API | Python 3.12, FastAPI, SQLAlchemy, Alembic |
+| Search | Postgres 16 with pgvector, full text, reciprocal rank fusion |
+| Local models | `bge-small-en-v1.5` for vectors, `ms-marco-MiniLM-L6-v2` for reranking, with ONNX Runtime |
+| Language model | OpenAI `gpt-6-luna`, OpenRouter as fallback |
+| Cache and limits | Redis |
+| Frontend | React, TypeScript, Vite, plain CSS |
 
-## Architecture
+Everything except the language model runs on the CPU of the server. A search costs about
+$0.0005. Without an API key it still works, with the local ranking only.
 
-```
-React SPA → FastAPI (routers → services → AI pipeline)
-                       ├─ Postgres + pgvector  (catalog, vectors, keyword)
-                       ├─ Redis                (cache, rate limit)
-                       └─ OpenAI / OpenRouter   (LLM reasoning only)
-   local models: embeddings + cross-encoder reranking
-```
+More: [architecture](ARCHITECTURE.md), [the pipeline step by step](docs/PIPELINE.md),
+[security](docs/SECURITY.md), [API](docs/API.md), [catalog](docs/CATALOG.md),
+[database](docs/DATA-MODEL.md), [settings](docs/CONFIGURATION.md),
+[development](docs/DEVELOPMENT.md), [history](docs/CHANGELOG.md).
 
-Search pipeline: validate → clean → understand → hybrid retrieve (vector + keyword + weighted RRF) → rerank → LLM reasoning → confidence → free-form fallback → response.
+## Results
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, and **[docs/](docs/README.md)** for the full documentation set — [overview](docs/OVERVIEW.md), [pipeline](docs/PIPELINE.md), [API](docs/API.md), [data model](docs/DATA-MODEL.md), [features](docs/FEATURES.md), [catalog](docs/CATALOG.md), [configuration](docs/CONFIGURATION.md), [development](docs/DEVELOPMENT.md), [security](docs/SECURITY.md), and [changelog](docs/CHANGELOG.md).
+Measured on 30 December 2026. A hit needs the exact title in first place.
 
----
-
-## Run it (Docker Desktop)
-
-**One command, everything starts.** Make sure Docker Desktop is running first.
-
-```bash
-cp .env.example .env      # then fill OPENAI_API_KEY (see below)
-docker compose up --build
-```
-
-That starts all four services: `postgres`, `redis`, `api`, `frontend`. The frontend installs its own dependencies on start, so newly added packages always work — no manual `npm install` needed.
-
-### URLs — bookmark these
-
-| What | URL |
-|---|---|
-| **App (frontend)** | **http://localhost:5173** |
-| API docs (Swagger) | http://localhost:8000/docs |
-| API health | http://localhost:8000/api/v1/health |
-
-> **Port note:** in Docker the app is **always** on **5173** (fixed via `--strictPort`). If you ever ran the frontend *natively* with `npm run dev` while 5173 was already busy, Vite silently jumped to **5174** — that was the source of the 5173/5174 confusion. Inside Docker it never drifts.
-
-### Configure the API key
-
-`.env` needs an OpenAI key for LLM reasoning:
-
-```
-OPENAI_API_KEY=sk-...
-```
-
-Cost is tiny (`gpt-4.1-nano` ≈ $0.0003/search). OpenAI is prepaid — set a low hard limit in your OpenAI billing dashboard. If OpenAI fails, it falls back to the free OpenRouter model (`OPENROUTER_API_KEY`, optional but slower).
-
-### Seed the catalog
-
-First run only — load the real catalog data:
-
-```bash
-docker compose exec api python -m scripts.ingest --all --source fixture
-```
-
-Then search at http://localhost:5173.
-
----
-
-## Everyday commands
-
-```bash
-docker compose up -d            # start in background
-docker compose down             # stop everything
-docker compose logs -f frontend # watch frontend logs
-docker compose logs -f api      # watch API logs
-docker compose ps               # see what's running + ports
-```
-
-## Evaluation — how accurate is it, really?
-
-We benchmark on a fixed dataset of **48 fuzzy-memory queries** (8 per category,
-easy/medium/hard), each with a known correct answer that exists in the catalog
-(`backend/eval/dataset.json`). Two numbers matter:
-
-- **recall@1** — how often the correct answer is the #1 result.
-- **MRR** — on average, how close to the top the correct answer lands (1.0 = always first).
-
-| Configuration | recall@1 | recall@5 | MRR |
+| | First version | Now, same model | Now |
 |---|---|---|---|
-| Keyword search only | 54% | 71% | 0.625 |
-| Vector search only | 54% | 77% | 0.644 |
-| Hybrid (vector + keyword, no rerank) | 58% | 77% | 0.653 |
-| Hybrid + cross-encoder rerank | 54% | 79% | 0.648 |
-| Hybrid + rerank + HyDE | 56% | 79% | 0.662 |
-| **Full pipeline (+ LLM reasoning + free-form fallback)** | **92%** | **96%** | **0.938** |
+| Language model | gpt-4o-mini | gpt-4o-mini | gpt-6-luna |
+| **Right catalog entry first**, development set (48) | 79.2% | 100% | **97.9%** |
+| **Right catalog entry first**, held-out set (60) | 70.0% | 93.3% | **98.3%** |
+| Right title first, also from outside the catalog, development set | 95.8% | 100% | 97.9% |
+| Right title first, also from outside the catalog, held-out set | 95.0% | 93.3% | 98.3% |
+| Search alone, no language model, development set | 56.2% | 70.8% | |
+| Search alone, no language model, held-out set | 45.0% | 63.3% | |
 
-What the table says, in plain words:
+How to read this:
 
-- Retrieval alone finds the right item in its top-5 about 8 times out of 10; hybrid
-  fusion and reranking mostly improve *depth* (recall@5), not the #1 spot.
-- The big jump comes from the LLM layer: reasoning re-orders the shortlist and the
-  free-form fallback rescues queries the small catalog simply can't answer
-  (e.g. weak actor bios) — top-1 accuracy goes **54% → 92%**.
-- Hard queries (no title words at all) score 82% top-1 on the full pipeline vs 35%
-  on retrieval alone.
+- The first version often named the right title but didn't connect it to the catalog, so there
+  was nothing to show as a reason. That is the main improvement.
+- The queries describe well-known titles, and the model knows most of them. In 14 of the 48
+  development queries the search alone didn't put the right title first, and the model did.
+  Expect less for obscure titles.
+- The sets are small: one query is about 2 points. Changes were chosen on the development set
+  and, later, on a third set of 96 queries. The held-out set was only used to check.
+- The held-out set has 12 Azerbaijani queries. The search alone puts 1 of them first, because
+  these numbers leave the translation out. The whole pipeline puts all 12 first with
+  `gpt-6-luna`, and 9 with `gpt-4o-mini`.
+- The first version ran with `gpt-4.1-nano`, which no longer exists, so it was measured with
+  `gpt-4o-mini`.
 
-Reproduce it yourself (results are saved to `backend/eval/results/`):
+What each part contributes, what was tried and rejected, and how to repeat it:
+[backend/eval/RESULTS.md](backend/eval/RESULTS.md).
+
+## Run it
+
+You need Docker.
 
 ```bash
-docker compose exec api python -m scripts.run_eval                  # retrieval baseline, free, ~40s
-docker compose exec api python -m scripts.run_eval --no-rerank --label no-rerank
-docker compose exec api python -m scripts.run_eval --leg vector --label vector-only
-docker compose exec api python -m scripts.run_eval --full --label full  # whole pipeline, uses the LLM (~$0.03)
+cp .env.example .env          # add OPENAI_API_KEY, and TMDB_API_KEY and RAWG_API_KEY for the full catalog
+docker compose up --build -d
+docker compose exec api python -m scripts.ingest --all
+docker compose exec api python -m scripts.backfill_song_covers
 ```
 
-Full run details and per-category breakdowns: [backend/eval/RESULTS.md](backend/eval/RESULTS.md).
+The first build downloads the local models, 225 MB. Then open http://localhost:5173 and create
+an account. The first search takes longer, because the models are loaded then.
 
-## Troubleshooting
+Books and songs load without a key. Movies, TV, games and actors get a sample of 5 to 8 items
+each if their key is missing; TMDB and RAWG keys are free. With keys, up to 1000 titles per
+category are loaded, so your catalog won't have exactly the size above.
 
-**The site won't open at http://localhost:5173**
+If port 5432 or 6379 is taken, set `POSTGRES_HOST_PORT` or `REDIS_HOST_PORT` in `.env`.
 
-1. Check the frontend container is actually up:
-   ```bash
-   docker compose ps
-   ```
-   You should see `memorylens-frontend-1` with `Up` status. If it's missing or `Exited`, it crashed on start.
-2. Read why:
-   ```bash
-   docker compose logs frontend --tail 30
-   ```
-3. `Cannot find package '@tailwindcss/vite'` (or any missing package): the container's `node_modules` volume is stale after a dependency was added. Rebuild and renew the volume:
-   ```bash
-   docker compose up -d --build --force-recreate --renew-anon-volumes frontend
-   ```
-   (The `command:` in `docker-compose.yml` now runs `npm install` on every start, so this should be self-healing going forward.)
+## Deploy it
 
-**API returns 404 on /health** — the health endpoint is `/api/v1/health`, not `/health`. Swagger is at `/docs`.
+`docker-compose.prod.yml` runs the same app with a built frontend behind nginx and no open
+database ports:
 
-**Nothing responds** — confirm Docker Desktop itself is running, then `docker compose up -d`.
+```bash
+cp .env.example .env.prod     # then set the values below
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod exec api python -m scripts.ingest --all
+docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod exec api python -m scripts.backfill_song_covers
+```
+
+`-p` gives it a database of its own. Without it, it would share one with the development
+version in the same folder, and Postgres keeps the password it was created with.
+
+| Setting | Value |
+|---|---|
+| `ENV` | `production` |
+| `JWT_SECRET` | `openssl rand -hex 32`. The API doesn't start without it. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | your own, also inside `DATABASE_URL` |
+| `REDIS_PASSWORD` | your own, also inside `REDIS_URL`: `redis://:<password>@redis:6379/0` |
+| `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
+| `TMDB_API_KEY`, `RAWG_API_KEY` | for the full catalog |
+
+The API needs one CPU and 512 MB of memory.
+
+The site is on port 8080 of the machine itself, not open to the network. Put a proxy with TLS in
+front of it, and tell `frontend/nginx.conf` about that proxy, as
+[docs/SECURITY.md](docs/SECURITY.md) explains.
+
+### On Vercel
+
+Website and API are two Vercel projects from this repository. Postgres is at Neon and Redis at
+Upstash. All of them have a free plan that is enough for a small site.
+
+First fork this repository, because step 4 changes a file in it.
+
+1. Create a Neon database and an Upstash Redis in Frankfurt, where `backend/vercel.json` puts the
+   API.
+2. Copy your local catalog into Neon with `docker compose exec api python -m scripts.load_catalog`.
+   It asks for the address, creates the tables and can be run again after changes.
+3. Create a project with the root directory `backend` and these variables:
+
+   | Variable | Value |
+   |---|---|
+   | `ENV` | `production` |
+   | `JWT_SECRET` | `openssl rand -hex 32` |
+   | `DATABASE_URL` | Neon's address with `-pooler` in it |
+   | `REDIS_URL` | Upstash's address, starting with `rediss://` |
+   | `CLIENT_IP_HEADER` | `x-real-ip` |
+   | `ORIGIN_SECRET` | another `openssl rand -hex 32` |
+   | `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
+   | `TMDB_API_KEY`, `RAWG_API_KEY`, `OMDB_API_KEY` | optional, images for titles outside the catalog |
+   | `VERCEL_SUPPORT_LARGE_FUNCTIONS` | `0` |
+
+4. Put the production domain of that project into `frontend/vercel.json`, in place of
+   `put-the-api-address-here.invalid`. The address of a single deployment asks for a login. Commit
+   and push.
+5. Create a second project with the root directory `frontend` and the same `ORIGIN_SECRET`.
+6. Open `/api/v1/health` on the website. `your_address` must be your own address. If it isn't, the
+   two secrets differ, and all visitors would share the limits for sign-ups and logins.
+
+The API with its models takes 355 of the 500 MiB that Vercel allows. After a quiet time the first
+request waits until the packages are installed and the models are loaded. The page says so.
 
 ---
 
-## Deploying to production
-
-`docker-compose.yml` is the **development** stack (Vite dev server, `--reload`,
-Postgres/Redis published to the host). For a public deployment use
-`docker-compose.prod.yml`, which serves a built static frontend via nginx, runs the
-API without reload, and keeps the database and cache on the internal network only.
-
-1. **Create `.env.prod`** from `.env.example` and set **strong** secrets:
-   ```bash
-   JWT_SECRET=$(openssl rand -hex 32)      # required — the API won't start otherwise
-   POSTGRES_USER=memorylens_prod
-   POSTGRES_PASSWORD=$(openssl rand -base64 32)
-   REDIS_PASSWORD=$(openssl rand -base64 32)
-   REDIS_URL=redis://:<that-redis-password>@redis:6379/0
-   METRICS_TOKEN=$(openssl rand -hex 16)   # required to scrape /metrics in prod
-   ENV=production
-   CORS_ORIGINS=https://your-domain
-   ```
-   Also set the real `OPENAI_API_KEY` and ingestion keys. **Rotate any key that has
-   ever sat in a shared `.env`.**
-
-2. **Launch:**
-   ```bash
-   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
-   ```
-
-3. **Front it with TLS.** Put nginx/Caddy/Traefik in front of the `frontend` service
-   (port 8080) to terminate HTTPS; the app emits HSTS when `ENV=production`. The
-   proxy must set `X-Forwarded-For` to the real client IP — the per-user/per-IP rate
-   limiter reads it (the bundled nginx already does this).
-
-**What `ENV=production` changes:** requires a real `JWT_SECRET` (fail-fast on
-startup), hides `/docs` `/redoc` `/openapi.json`, gates `/metrics` behind
-`X-Metrics-Token`, and emits HSTS.
-
-**Cost / abuse controls:** search requires login and is capped per user by
-`SEARCH_RATE_PER_MIN` (burst) and `SEARCH_DAILY_QUOTA` (hard daily ceiling), so one
-account can't drain the LLM budget. Security headers (`X-Content-Type-Options`,
-`X-Frame-Options`, CSP, `Referrer-Policy`) are set on every response.
-
----
-
-## Status
-
-✅ Backend (grounded RAG pipeline, hybrid retrieval, auth, history), frontend SPA
-(Aurora + glass UI, Tailwind v4, framer-motion), 6 live categories with real
-catalog data, observability, Docker, CI. Verified end-to-end.
-
-**Repo:** https://github.com/Khayal07/MemoryLens
+Titles and images come from TMDB, iTunes, Open Library and RAWG. This product uses the TMDB API
+but is not endorsed or certified by TMDB. The project started as the final project of an AI
+course.

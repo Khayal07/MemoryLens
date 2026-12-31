@@ -1,14 +1,13 @@
-"""Canonical V1 categories. Single source of truth — reused by the seed migration
-and the API. Adding a new category later means adding an entry here plus an
-ingestion adapter; the search pipeline does not change (Open/Closed)."""
+"""The categories, used by the first migration and the API. A new one needs an entry here, an
+ingestion adapter and an image lookup in app/ai/outside.py."""
 
 CATEGORIES: list[dict] = [
-    {"key": "movies", "display_name": "Movies", "config": {"icon": "🎬", "adapter": "tmdb"}},
-    {"key": "tv", "display_name": "TV Series", "config": {"icon": "📺", "adapter": "tmdb"}},
-    {"key": "songs", "display_name": "Songs", "config": {"icon": "🎵", "adapter": "musicbrainz"}},
-    {"key": "books", "display_name": "Books", "config": {"icon": "📚", "adapter": "openlibrary"}},
-    {"key": "games", "display_name": "Games", "config": {"icon": "🎮", "adapter": "rawg"}},
-    {"key": "actors", "display_name": "Actors", "config": {"icon": "👤", "adapter": "tmdb"}},
+    {"key": "movies", "display_name": "Movies"},
+    {"key": "tv", "display_name": "TV Series"},
+    {"key": "songs", "display_name": "Songs"},
+    {"key": "books", "display_name": "Books"},
+    {"key": "games", "display_name": "Games"},
+    {"key": "actors", "display_name": "Actors"},
 ]
 
 CATEGORY_KEYS: set[str] = {c["key"] for c in CATEGORIES}

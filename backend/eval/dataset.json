@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "MemoryLens retrieval benchmark. 48 fuzzy-memory queries (6 categories x 8, easy/medium/hard). Every expected title exists in the seeded catalog WITH an embedding, so retrieval can always find it in principle. `expected` is a list: any listed title counts as a hit (matched loosely via app.ai.matching.same_title, so franchise variants like 'The Last Of Us Remastered' also count).",
+  "version": 2,
+  "description": "MemoryLens retrieval benchmark. 48 fuzzy-memory queries (6 categories x 8, easy/medium/hard). Every expected title exists in the seeded catalog WITH an embedding, so retrieval can always find it in principle. `expected` is a list: any listed title counts as a hit (exact title, ignoring case, accents and punctuation).",
   "cases": [
     {"id": "mov-01", "category": "movies", "difficulty": "easy", "query": "twelve jurors argue in one hot room about whether a boy is guilty of murder", "expected": ["12 Angry Men"]},
     {"id": "mov-02", "category": "movies", "difficulty": "easy", "query": "a huge ship hits an iceberg and sinks, a poor artist falls in love with a rich girl on board", "expected": ["Titanic"]},
@@ -31,7 +31,7 @@
 
     {"id": "boo-01", "category": "books", "difficulty": "easy", "query": "an orphan boy discovers he is a famous wizard and gets a letter inviting him to a school of magic", "expected": ["Harry Potter and the Philosopher's Stone", "Harry Potter (series) 1-7"]},
     {"id": "boo-02", "category": "books", "difficulty": "easy", "query": "farm animals overthrow the farmer and the pigs slowly become the new tyrants", "expected": ["Animal Farm"]},
-    {"id": "boo-03", "category": "books", "difficulty": "medium", "query": "a travelling salesman wakes up one morning transformed into a giant insect", "expected": ["Metamorphosis"]},
+    {"id": "boo-03", "category": "books", "difficulty": "medium", "query": "a travelling salesman wakes up one morning transformed into a giant insect", "expected": ["Metamorphosis", "Die Verwandlung"]},
     {"id": "boo-04", "category": "books", "difficulty": "medium", "query": "a small-town lawyer defends a black man falsely accused in the racist american south, narrated by his young daughter", "expected": ["To Kill a Mockingbird"]},
     {"id": "boo-05", "category": "books", "difficulty": "medium", "query": "a homebody creature is dragged by dwarves on a quest to steal treasure back from a dragon", "expected": ["The Hobbit", "Novels (Hobbit / Lord of the Rings)"]},
     {"id": "boo-06", "category": "books", "difficulty": "hard", "query": "a desert planet with giant sandworms and a spice that lets people see the future", "expected": ["Dune"]},
@@ -42,10 +42,10 @@
     {"id": "gam-02", "category": "games", "difficulty": "easy", "query": "you inherit your grandfather's run-down farm, grow crops, go mining and marry a villager", "expected": ["Stardew Valley"]},
     {"id": "gam-03", "category": "games", "difficulty": "medium", "query": "a white haired monster hunter for hire searches a war-torn fantasy world for his adopted daughter", "expected": ["The Witcher 3: Wild Hunt"]},
     {"id": "gam-04", "category": "games", "difficulty": "medium", "query": "three criminals pull off heists in a fake los angeles, one of them is an unhinged maniac", "expected": ["Grand Theft Auto V"]},
-    {"id": "gam-05", "category": "games", "difficulty": "medium", "query": "a smuggler escorts an immune teenage girl across a zombie fungus apocalypse america", "expected": ["The Last Of Us"]},
+    {"id": "gam-05", "category": "games", "difficulty": "medium", "query": "a smuggler escorts an immune teenage girl across a zombie fungus apocalypse america", "expected": ["The Last Of Us", "The Last Of Us Remastered"]},
     {"id": "gam-06", "category": "games", "difficulty": "hard", "query": "you solve test chambers with a gun that shoots linked holes in walls while a sarcastic AI mocks you", "expected": ["Portal 2", "Portal"]},
     {"id": "gam-07", "category": "games", "difficulty": "hard", "query": "a red haired huntress fights robot dinosaurs in the wilds and uncovers how the old world ended", "expected": ["Horizon Zero Dawn"]},
-    {"id": "gam-08", "category": "games", "difficulty": "hard", "query": "open world where dragons have returned, you absorb their souls and shout enemies off cliffs", "expected": ["The Elder Scrolls V: Skyrim"]},
+    {"id": "gam-08", "category": "games", "difficulty": "hard", "query": "open world where dragons have returned, you absorb their souls and shout enemies off cliffs", "expected": ["The Elder Scrolls V: Skyrim", "The Elder Scrolls V: Skyrim Special Edition"]},
 
     {"id": "act-01", "category": "actors", "difficulty": "easy", "query": "the iron man actor who made a huge comeback after addiction problems", "expected": ["Robert Downey Jr."]},
     {"id": "act-02", "category": "actors", "difficulty": "easy", "query": "the actor from titanic and inception who finally won his oscar for a movie where a bear attacks him", "expected": ["Leonardo DiCaprio"]},

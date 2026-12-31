@@ -1,22 +1,18 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 
-// In Docker the API is reachable as the `api` service, not localhost. Override
-// with VITE_API_PROXY; default to localhost for running the dev server natively.
+// In Docker the API is reachable as the `api` service, not localhost.
 const apiTarget = process.env.VITE_API_PROXY ?? "http://localhost:8000";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react()],
+  // Small fonts would be inlined as data: URLs, which the content security policy blocks.
+  build: { assetsInlineLimit: 0 },
   server: {
     host: true,
     port: 5173,
-    proxy: {
-      "/api": apiTarget,
-    },
-    // Bind-mounted source on a Windows/WSL host doesn't emit inotify events into
-    // the Linux container, so Vite never sees edits and serves stale transforms.
-    // Poll for changes so HMR actually works under Docker Desktop.
+    proxy: { "/api": apiTarget },
+    // File events from a Windows host don't reach the Linux container.
     watch: { usePolling: true, interval: 300 },
   },
 });

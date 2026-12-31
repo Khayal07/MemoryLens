@@ -1,84 +1,47 @@
 import { lazy } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import Account from "./auth/Account";
+import { Private, useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
-import Protected from "./components/Protected";
-import { useAuth } from "./features/auth/AuthContext";
+import { Crashed, NotFound } from "./components/Notice";
+import Search from "./pages/Search";
 
-// Route-level code splitting — each page ships in its own chunk.
-const CategorySelect = lazy(() => import("./pages/CategorySelect"));
-const Search = lazy(() => import("./pages/Search"));
-const Login = lazy(() => import("./pages/Login"));
-const Register = lazy(() => import("./pages/Register"));
-const History = lazy(() => import("./pages/History"));
 const Collections = lazy(() => import("./pages/Collections"));
-const SharedResult = lazy(() => import("./pages/SharedResult"));
-const Analytics = lazy(() => import("./pages/Analytics"));
-const Constellation = lazy(() => import("./pages/Constellation"));
-const Challenge = lazy(() => import("./pages/Challenge"));
+const Daily = lazy(() => import("./pages/Daily"));
+const History = lazy(() => import("./pages/History"));
 const Landing = lazy(() => import("./pages/Landing"));
+const Map = lazy(() => import("./pages/Map"));
+const More = lazy(() => import("./pages/More"));
+const PastSearch = lazy(() => import("./pages/PastSearch"));
+const Shared = lazy(() => import("./pages/Shared"));
+const Usage = lazy(() => import("./pages/Usage"));
 
-/** Signed-in users land on the category grid; visitors get the cinematic story. */
-function HomeGate() {
-  const { isAuthenticated, ready } = useAuth();
-  if (!ready) return null; // AuthProvider is still restoring the session
-  return isAuthenticated ? <CategorySelect /> : <Landing />;
+function Home() {
+  return useAuth().status === "guest" ? <Landing /> : <Private><Search /></Private>;
 }
 
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <Crashed />,
     children: [
-      { path: "/", element: <HomeGate /> },
       {
-        path: "/search/:category",
-        element: (
-          <Protected to="/register">
-            <Search />
-          </Protected>
-        ),
-      },
-      { path: "/login", element: <Login /> },
-      { path: "/register", element: <Register /> },
-      { path: "/s/:token", element: <SharedResult /> },
-      {
-        path: "/history",
-        element: (
-          <Protected>
-            <History />
-          </Protected>
-        ),
-      },
-      {
-        path: "/collections",
-        element: (
-          <Protected>
-            <Collections />
-          </Protected>
-        ),
-      },
-      {
-        path: "/analytics",
-        element: (
-          <Protected>
-            <Analytics />
-          </Protected>
-        ),
-      },
-      {
-        path: "/constellation",
-        element: (
-          <Protected>
-            <Constellation />
-          </Protected>
-        ),
-      },
-      {
-        path: "/challenge",
-        element: (
-          <Protected>
-            <Challenge />
-          </Protected>
-        ),
+        // Again here, so the header stays when a page fails.
+        errorElement: <Crashed />,
+        children: [
+          { path: "/", element: <Home /> },
+          { path: "/login", element: <Account key="login" mode="login" /> },
+          { path: "/register", element: <Account key="register" mode="register" /> },
+          { path: "/s/:token", element: <Shared /> },
+          { path: "/searches/:id", element: <Private><PastSearch /></Private> },
+          { path: "/history", element: <Private><History /></Private> },
+          { path: "/collections", element: <Private><Collections /></Private> },
+          { path: "/constellation", element: <Private><Map /></Private> },
+          { path: "/challenge", element: <Private><Daily /></Private> },
+          { path: "/analytics", element: <Private><Usage /></Private> },
+          { path: "/more", element: <Private><More /></Private> },
+          { path: "*", element: <NotFound /> },
+        ],
       },
     ],
   },

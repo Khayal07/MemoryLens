@@ -1,62 +1,43 @@
 # Security
 
-MemoryLens went through two pentest-style audits (backend API + frontend/infra) before
-deployment. This document records the threat model, what was already solid, what was
-hardened, and the known follow-ups.
+## What could go wrong, and what stops it
 
-## Threat model
-
-The primary risk is **cost abuse**: `/search` triggers a paid LLM call, so an
-unbounded caller could drain the OpenAI budget. Secondary risks are the usual web app
-surface — auth, IDOR, injection, information disclosure, and infra exposure.
-
-## Already solid (verified, not changed)
-
-- **Passwords**: Argon2 (OWASP-preferred, memory-hard).
-- **SQL**: SQLAlchemy ORM with parameterized queries throughout; the one raw
-  constellation query uses bound parameters. No string-built SQL.
-- **Authorization**: user-scoped endpoints (collections, history, constellation,
-  sharing) check ownership in the service layer.
-- **Prompt injection**: user queries are scrubbed of injection patterns before the LLM
-  (`ai/cleaning.py`), and the LLM is constrained to a candidate list — it can't invent
-  or act outside it.
-- **Share tokens**: `secrets.token_urlsafe(16)` (~128 bits) — unguessable.
-- **CORS**: restricted to configured origins, never `*`.
-- **Errors**: typed `AppError` → clean JSON envelope; no stack traces leak.
-- **Secrets**: `.env` is gitignored and was **never** committed — no key exists in any
-  tracked file across the whole git history. Only `.env.example` (placeholders) ships.
-
-## Hardening applied (pre-deploy)
-
-| Area | Fix |
+| Risk | Answer |
 |---|---|
-| **Cost abuse (primary)** | `/search` now **requires login**. Rate limiting is identity-aware: `user:<id>` for authenticated calls, `ip:<addr>` (from `X-Forwarded-For`'s first hop) otherwise. Two limits: a per-user **burst** (`SEARCH_RATE_PER_MIN`, 10/min) and a hard per-user **daily quota** (`SEARCH_DAILY_QUOTA`, 50/day). Both fail open if Redis is down. |
-| **Feedback IDOR** | A vote only links to a `search_id` the voter owns; a foreign/unknown id is detached (vote still recorded). |
-| **Resource exhaustion** | `/items/{id}/similar` `?limit=` capped to 1–50. |
-| **Auth integrity** | In production, the API refuses to start unless `JWT_SECRET` is changed from the default (fail-fast validator). |
-| **Info disclosure** | In production, `/docs`, `/redoc`, `/openapi.json` are disabled, and `/metrics` requires an `X-Metrics-Token` header. |
-| **Browser hardening** | Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a conservative CSP; HSTS in production. CORS narrowed to the methods/headers actually used. |
-| **Infra** | `docker-compose.prod.yml`: Postgres/Redis unpublished (internal only), Redis password-protected, API without `--reload`, frontend as a built static bundle behind nginx. Backend image runs as a non-root user. |
+| Someone runs up the bill of the language model | Search needs a login. 10 searches a minute and 50 a day per user, 1000 a day for everyone together. If Redis is down, the counters continue in Postgres. |
+| Password guessing | 60 tries a minute per address; per account 20 in 15 minutes from one address and 100 from all. Argon2 hashes. |
+| Reading other people's data | Every query for searches, collections, votes and usage is filtered by the signed-in user. Someone else's search or collection answers 404, like one that doesn't exist. `tests/integration/test_access.py` tries it for searches, sharing, collections and usage. In the browser, a reply that comes after signing out is thrown away. |
+| Hidden instructions in a memory or a catalog text | Both are passed to the model as marked data. The model has no tools, its reply must fit a fixed shape, and ids it wasn't given are dropped. `tests/test_prompt_injection.py` |
+| SQL injection | Only bound parameters. |
+| Script injection | React escapes all text. Links from outside catalogs must be http or https. The content policy allows no inline scripts or styles. |
+| Forged addresses to dodge limits | Only the header named in `CLIENT_IP_HEADER` is trusted, and the proxy in front of the API must overwrite it. The website on Vercel adds the visitor's address together with `ORIGIN_SECRET`; without the right secret that address is ignored. `tests/test_rate_limit.py` and `frontend/tests/middleware.test.ts` try to forge both. The limits per account don't depend on it. |
+| Oversized requests | Bodies over 64 KB are refused, also when they don't announce their size. |
+| Keys in logs | Request URLs of outside catalogs carry keys, so they are not logged. |
+| Errors that say too much | Unexpected errors answer with one fixed sentence. Validation errors don't repeat what was sent, because it can be a password. |
+| A deployment with default settings | Anything but `ENV=development` counts as production: the API refuses to start with the default `JWT_SECRET`, hides `/docs`, and closes `/metrics` and `/admin` unless they have a token. |
 
-The rate limiter lives in `app/core/rate_limit.py`; the security headers middleware in
-`app/core/middleware.py`; the production toggles in `app/core/config.py` (`is_production`).
+Shared links have 128 random bits. There are no file uploads.
 
-## Verified
+## Known limits
 
-Live checks confirmed: unauthenticated `/search` → 401; authenticated → 200; the
-per-minute limit returns 429 after 10 rapid requests; `?limit=99999999` → 422; security
-headers present; `/metrics` open in dev. 188 backend tests pass (including 30 new ones
-for rate limiting, feedback ownership, and config validation).
+- Tokens are in `localStorage`. The content policy makes stealing them hard, HttpOnly cookies
+  would make it harder.
+- Signing out forgets the tokens in the browser. The server doesn't revoke them, and each
+  refresh gives a new token for 7 days. Whoever steals one can stay until `JWT_SECRET` changes.
+- If the API can be reached without the proxy that overwrites `CLIENT_IP_HEADER`, a caller can
+  send any address in it. On Vercel that can't happen, because Vercel itself sets `x-real-ip`.
+- On Vercel, `/metrics` shows only the numbers of the copy that answers.
+- Registering with a taken email says so.
+- The daily cap for everyone together also means that many accounts could use it up.
 
-## Known follow-ups (out of scope for this round)
+## Before going public
 
-- Move tokens from `localStorage` to httpOnly cookies (mitigates XSS token theft).
-- Refresh-token rotation + a logout/revocation blacklist.
-- Generic auth error messages (anti-enumeration).
-
-## Deploying safely
-
-See [../README.md](../README.md) → "Deploying to production". In short: set strong
-secrets (`openssl rand`), `ENV=production`, use `docker-compose.prod.yml`, and put a
-TLS-terminating reverse proxy in front. **Rotate any key that has ever sat in a shared
-`.env`.**
+1. Set `ENV=production`, a random `JWT_SECRET` (`openssl rand -hex 32`), and strong passwords
+   for Postgres and Redis.
+2. Set `CLIENT_IP_HEADER` to `x-real-ip`, behind `frontend/nginx.conf` and on Vercel. On Vercel
+   also set the same `ORIGIN_SECRET` in both projects. Otherwise all visitors share 60 logins a
+   minute and 20 sign-ups an hour. To check it, open `/api/v1/health` through the website:
+   `your_address` must be your own.
+3. Put TLS in front. `frontend/nginx.conf` then sees only your TLS proxy, so add
+   `set_real_ip_from` and `real_ip_header` there, or the same limits are shared again.
+4. Set a monthly limit at OpenAI as well.

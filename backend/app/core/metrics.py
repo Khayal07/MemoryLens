@@ -1,5 +1,4 @@
-"""Prometheus metrics. Kept tiny: a request counter and a latency histogram,
-labelled by method/route/status. Exposed at /metrics."""
+"""Prometheus metrics, exposed at /metrics."""
 
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
@@ -12,6 +11,11 @@ LATENCY = Histogram(
     "memorylens_request_duration_seconds",
     "HTTP request latency",
     ["method", "route"],
+)
+LLM_TOKENS = Counter(
+    "memorylens_llm_tokens_total",
+    "Tokens billed by the LLM provider",
+    ["model", "kind"],
 )
 
 

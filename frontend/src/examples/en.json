@@ -1,0 +1,310 @@
+{
+ "movies": {
+  "query": "a little clownfish gets taken by a diver, his nervous dad crosses the ocean to get him back",
+  "category": "movies",
+  "results": [
+   {
+    "title": "Finding Nemo",
+    "image_url": "https://image.tmdb.org/t/p/w500/eHuGQ10FUzK1mdOY69wF5pGgEf5.jpg",
+    "source_url": "https://www.themoviedb.org/movie/12",
+    "metadata": {
+     "year": "2003",
+     "popularity": 26.142
+    },
+    "reason": "This is Finding Nemo: Nemo is taken from the Great Barrier Reef by a diver, and his anxious father Marlin sets out to find him. Along the way, Marlin teams up with Dory and encounters sea turtles and jellyfish, details that distinguish it from the other father-rescue stories here.",
+    "evidence": [
+     {
+      "said": "a little clownfish gets taken by a diver",
+      "found": "Nemo, an adventurous young clownfish, is unexpectedly taken from his Great Barrier Reef home to a dentist's office aquarium.",
+      "closeness": 0.65,
+      "shared": [
+       {
+        "said": "clownfish",
+        "found": "clownfish"
+       },
+       {
+        "said": "taken",
+        "found": "taken"
+       }
+      ]
+     },
+     {
+      "said": "his nervous dad crosses the ocean to get him back",
+      "found": "It's up to his worrisome father Marlin and a friendly but forgetful fish Dory to bring Nemo home -- meeting vegetarian sharks, surfer dude turtles, hypnotic jellyfish, hungry seagulls, and more along the way.",
+      "closeness": 0.55,
+      "shared": []
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 12,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 719
+ },
+ "tv": {
+  "query": "a chemistry teacher finds out he has cancer and starts cooking drugs with a former student",
+  "category": "tv",
+  "results": [
+   {
+    "title": "Breaking Bad",
+    "image_url": "https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+    "source_url": "https://www.themoviedb.org/tv/1396",
+    "metadata": {
+     "year": "2008",
+     "popularity": 149.8152
+    },
+    "reason": "This is Breaking Bad: Walter White is a New Mexico chemistry teacher diagnosed with Stage III cancer, and he turns to manufacturing methamphetamine with his former student Jesse Pinkman. The description confirms the cancer diagnosis and his entry into the drug trade, making it a much closer fit than the other teacher-centered candidates.",
+    "evidence": [
+     {
+      "said": "a chemistry teacher finds out he has cancer and starts cooking drugs with a former student",
+      "found": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live.",
+      "closeness": 0.66,
+      "shared": [
+       {
+        "said": "chemistry",
+        "found": "chemistry"
+       },
+       {
+        "said": "teacher",
+        "found": "teacher"
+       },
+       {
+        "said": "cancer",
+        "found": "cancer"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 1,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 796
+ },
+ "songs": {
+  "query": "all my troubles seemed so far away",
+  "category": "songs",
+  "results": [
+   {
+    "title": "Yesterday",
+    "image_url": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/1a/19/db/1a19db26-17ad-b986-11a9-f72ac7a6194b/18UMGIM31214.rgb.jpg/600x600bb.jpg",
+    "source_url": "https://musicbrainz.org/",
+    "metadata": {
+     "year": 1965,
+     "genre": "Pop",
+     "artist": "The Beatles"
+    },
+    "reason": "The remembered line is an exact lyric from the opening verse of “Yesterday,” followed by “now it looks as though they’re here to stay.” That continuation and the song’s theme of lost love identify it more specifically than other songs that use similar words.",
+    "evidence": [
+     {
+      "said": "all my troubles seemed so far away",
+      "found": "A melancholy ballad about longing for the past, when love was easy, sung by a man missing the way things used to be.",
+      "closeness": 0.53,
+      "shared": []
+     }
+    ],
+    "ranks": null
+   },
+   {
+    "title": "Let It Be",
+    "image_url": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/ae/98/4c/ae984c7a-cd06-a7cd-e8bf-32cb15ba698d/00602567705475.rgb.jpg/600x600bb.jpg",
+    "source_url": "https://musicbrainz.org/",
+    "metadata": {
+     "year": 1970,
+     "genre": "Pop",
+     "artist": "The Beatles"
+    },
+    "reason": "This is a line from The Beatles’ “Yesterday”: “Yesterday, all my troubles seemed so far away.” The song opens with that lyric and is a wistful ballad about longing for the past; “Let It Be” is a close Beatles match by theme, but it does not contain this line.",
+    "evidence": [
+     {
+      "said": "all my troubles seemed so far away",
+      "found": "A comforting piano ballad about finding peace in times of trouble, with words of wisdom telling you to let it be.",
+      "closeness": 0.49,
+      "shared": [
+       {
+        "said": "troubles",
+        "found": "trouble"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 2,
+     "words": 2,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 46
+ },
+ "books": {
+  "query": "a spider saves a pig from being slaughtered by writing words about him in the barn",
+  "category": "books",
+  "results": [
+   {
+    "title": "Charlotte's Web",
+    "image_url": "https://covers.openlibrary.org/b/id/8461797-M.jpg",
+    "source_url": "https://openlibrary.org/works/OL483391W",
+    "metadata": {
+     "year": 1952,
+     "author": "E. B. White",
+     "subjects": [
+      "Farm life",
+      "Animals",
+      "Juvenile fiction",
+      "Domestic animals",
+      "Fantasy"
+     ]
+    },
+    "reason": "This is E. B. White’s story of Wilbur, a pig threatened with slaughter, and Charlotte, the barn spider who writes praise in her web to persuade the farmer to spare him. One of her famous messages is “Some Pig,” which makes this a direct fit rather than the other farm-animal books listed.",
+    "evidence": [
+     {
+      "said": "a spider saves a pig from being slaughtered by writing words about him in the barn",
+      "found": "The novel tells the story of a livestock pig named Wilbur and his friendship with a barn spider named Charlotte.",
+      "closeness": 0.7,
+      "shared": [
+       {
+        "said": "spider",
+        "found": "spider"
+       },
+       {
+        "said": "pig",
+        "found": "pig"
+       },
+       {
+        "said": "barn",
+        "found": "barn"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 1,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 362
+ },
+ "games": {
+  "query": "a 1940s detective questions suspects and you have to read their faces to see if they lie",
+  "category": "games",
+  "results": [
+   {
+    "title": "L.A. Noire",
+    "image_url": "https://media.rawg.io/media/games/e2d/e2d3f396b16dded0f841c17c9799a882.jpg",
+    "source_url": "https://rawg.io/games/la-noire",
+    "metadata": {
+     "year": "2011",
+     "genres": [
+      "Action",
+      "Adventure"
+     ]
+    },
+    "reason": "This is L.A. Noire: set in postwar Los Angeles, it has detective Cole Phelps question witnesses and suspects, using their facial expressions to judge whether they are telling the truth. Its detailed facial animation is the key clue that distinguishes it from the other detective game here, Disco Elysium.",
+    "evidence": [
+     {
+      "said": "a 1940s detective questions suspects and you have to read their faces to see if they lie",
+      "found": "Highly detailed facial animation allows players to detect the exact emotion witness or suspect is expressing, and it can become a leading hint in a case.",
+      "closeness": 0.52,
+      "shared": [
+       {
+        "said": "detective",
+        "found": "detect"
+       },
+       {
+        "said": "suspects",
+        "found": "suspect"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 5,
+     "words": 2,
+     "close_reading": 2
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 300
+ },
+ "actors": {
+  "query": "famously kind actor who plays neo and a hitman whose dog gets killed",
+  "category": "actors",
+  "results": [
+   {
+    "title": "Keanu Reeves",
+    "image_url": "https://image.tmdb.org/t/p/w500/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+    "source_url": "https://www.themoviedb.org/person/6384",
+    "metadata": {
+     "known_for": [
+      "The Matrix",
+      "John Wick",
+      "Toy Story 4"
+     ]
+    },
+    "reason": "Keanu Reeves played Neo in The Matrix and John Wick, the ex-hitman whose puppy is killed and whose revenge drives the film. His reputation for kindness also fits the remembered description, and no other candidate matches both roles.",
+    "evidence": [
+     {
+      "said": "famously kind actor",
+      "found": "Keanu Charles Reeves is a Canadian actor.",
+      "closeness": 0.58,
+      "shared": [
+       {
+        "said": "actor",
+        "found": "actor"
+       }
+      ]
+     },
+     {
+      "said": "who plays neo",
+      "found": "Neo in The Matrix (1999).",
+      "closeness": 0.73,
+      "shared": [
+       {
+        "said": "neo",
+        "found": "Neo"
+       }
+      ]
+     },
+     {
+      "said": "and a hitman whose dog gets killed",
+      "found": "Ex-hitman John Wick comes out of retirement to track down the gangsters that took everything from him.",
+      "closeness": 0.55,
+      "shared": [
+       {
+        "said": "hitman",
+        "found": "hitman"
+       }
+      ]
+     }
+    ],
+    "ranks": {
+     "meaning": 1,
+     "words": 2,
+     "close_reading": 1
+    }
+   }
+  ],
+  "degraded": false,
+  "translation": null,
+  "catalog_size": 500
+ }
+}

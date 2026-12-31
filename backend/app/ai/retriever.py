@@ -22,14 +22,29 @@ def find_similar(db: Session, item_id: int, k: int = 6) -> list[Item]:
     if source is None or source_emb is None:
         return []
     distance = ItemEmbedding.embedding.cosine_distance(source_emb.embedding).label("distance")
-    rows = db.execute(
+    return db.execute(
         select(Item)
         .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
         .where(Item.category_id == source.category_id, Item.id != item_id)
         .order_by(distance)
         .limit(k)
     ).scalars().all()
-    return list(rows)
+
+
+def _to_candidate(item: Item, score: float) -> Candidate:
+    return Candidate(
+        item_id=item.id,
+        title=item.title,
+        description=item.description or "",
+        image_url=item.image_url,
+        source_url=item.source_url,
+        metadata=item.item_metadata,
+        retrieval_score=score,
+    )
+
+
+def _place(item_id: int, ranked: list[int]) -> int | None:
+    return ranked.index(item_id) + 1 if item_id in ranked else None
 
 
 class HybridRetriever:
@@ -55,26 +70,47 @@ class HybridRetriever:
         keyword_hits = self._keyword_search(db, category_id, query)
 
         row_map: dict[int, Item] = {item.id: item for item, _ in [*vector_hits, *keyword_hits]}
-        fused = reciprocal_rank_fusion(
-            [[item.id for item, _ in vector_hits], [item.id for item, _ in keyword_hits]],
-            weights=self.weights,
-        )
-
-        candidates: list[Candidate] = []
+        by_meaning = [item.id for item, _ in vector_hits]
+        by_words = [item.id for item, _ in keyword_hits]
+        fused = reciprocal_rank_fusion([by_meaning, by_words], weights=self.weights)
+        candidates = []
         for item_id, score in fused[:k]:
-            item = row_map[item_id]
-            candidates.append(
-                Candidate(
-                    item_id=item.id,
-                    title=item.title,
-                    description=item.description or "",
-                    image_url=item.image_url,
-                    source_url=item.source_url,
-                    metadata=item.item_metadata,
-                    retrieval_score=score,
-                )
-            )
+            candidate = _to_candidate(row_map[item_id], score)
+            candidate.meaning_rank = _place(item_id, by_meaning)
+            candidate.word_rank = _place(item_id, by_words)
+            candidates.append(candidate)
         return candidates
+
+    def count(self, db: Session, category_id: int) -> int:
+        """How many items of the category can be found."""
+        return db.execute(
+            select(func.count())
+            .select_from(ItemEmbedding)
+            .join(Item, Item.id == ItemEmbedding.item_id)
+            .where(Item.category_id == category_id)
+        ).scalar_one()
+
+    def find_by_title(self, db: Session, category_id: int, title: str) -> Item | None:
+        """A searchable catalog item with this title, ignoring case."""
+        return db.execute(
+            select(Item)
+            .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
+            .where(Item.category_id == category_id, func.lower(Item.title) == title.lower())
+            .order_by(Item.id)
+            .limit(1)
+        ).scalar_one_or_none()
+
+    def search_leg(
+        self, db: Session, category_id: int, query: str, leg: str, embed_text: str | None = None
+    ) -> list[Candidate]:
+        """One leg on its own, for ablations."""
+        if leg == "vector":
+            hits = self._vector_search(
+                db, category_id, self.embedder.embed_query(embed_text or query)
+            )
+        else:
+            hits = self._keyword_search(db, category_id, query)
+        return [_to_candidate(item, score) for item, score in hits]
 
     def _vector_search(
         self, db: Session, category_id: int, query_vec: list[float]
@@ -107,7 +143,7 @@ class HybridRetriever:
                 Item.category_id == category_id,
                 ItemEmbedding.search_tsv.op("@@")(tsquery),
             )
-            .order_by(rank.desc())
+            .order_by(rank.desc(), Item.id)
             .limit(self.top_keyword)
         ).all()
         return [(item, float(r)) for item, r in rows]

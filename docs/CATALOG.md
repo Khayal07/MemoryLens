@@ -1,71 +1,63 @@
-# Catalog & Ingestion
+# The catalog
 
-The catalog is the ground truth the AI is allowed to rank. Retrieval only ever returns
-real rows from it — that's what "grounded" means.
+Search only finds what is in here. The numbers are from the development database on
+30 December 2026.
 
-## What's in it
-
-| Category | Live source | Approx. rows | Notes |
+| Category | Items | Source | Key needed |
 |---|---|---|---|
-| Movies | TMDB | ~490 | poster via TMDB, OMDb fallback |
-| TV Series | TMDB | ~474 | |
-| Actors | TMDB | ~496 | bios describe careers |
-| Books | OpenLibrary | ~242 | keyless source |
-| Games | RAWG | ~300 | needs a RAWG key |
-| Songs | *fixtures only* | ~46 | curated with thematic descriptions |
+| Movies | 719 | TMDB | yes |
+| TV | 796 | TMDB | yes |
+| Actors | 500 | TMDB | yes |
+| Books | 362 | Open Library | no |
+| Games | 300 | RAWG | yes |
+| Songs | 46 | a list in the repo, covers from iTunes | no |
 
-Songs have **no live adapter**: free music-metadata APIs lack the thematic descriptions
-that memory search needs, so songs ship as a curated fixture set (covers are still
-backfilled from iTunes, keyless).
+Songs are a list written for this project. Free music databases have titles and artists but no
+description of what a song is about, and that is what people remember.
 
-## Ingestion pipeline (`app/ingest/`)
-
-```
-fetch (adapter) → normalize → embed (bge-small-en) → upsert item + embedding + tsvector
-```
-
-- **Idempotent**: keyed by `(category_id, external_id)`, re-running **updates** rows
-  instead of duplicating (`runner._upsert_item` uses Postgres `ON CONFLICT`).
-- Each item's embedding **and** keyword `tsvector` are computed at ingest time and
-  stored in `item_embeddings`, so a search is a pure DB read (`runner.py`).
-
-### Adapters (`app/ingest/registry.py`)
-
-| Source mode | Behaviour |
-|---|---|
-| `fixture` | Bundled data. Always works, no keys, no network. |
-| `live` | The external API (TMDB / OpenLibrary / RAWG). |
-| `auto` (default) | Live when usable (key present, or keyless like OpenLibrary), else fixtures. |
-
-Adding a category = add an adapter here + a `categories` row; the runner and pipeline
-don't change.
-
-## Commands
-
-Run inside the api container (`docker compose exec api ...`):
+## Loading it
 
 ```bash
-# Seed everything from bundled fixtures (recommended first run — no keys needed)
-python -m scripts.ingest --all --source fixture
-
-# Live ingest one category (needs the relevant API key)
-python -m scripts.ingest --category movies --source live --limit 200
-
-# Auto: live if a key is configured, else fixtures
-python -m scripts.ingest --category books
+docker compose exec api python -m scripts.ingest --all                        # everything
+docker compose exec api python -m scripts.ingest --category movies --limit 200
+docker compose exec api python -m scripts.ingest --category books --refresh   # same items, current text
+docker compose exec api python -m scripts.ingest --embed-again                # same texts, new vectors
+docker compose exec api python -m scripts.backfill_song_covers
+docker compose exec api python -m scripts.backfill_posters                    # needs OMDB_API_KEY
 ```
 
-### Cover / poster backfills
+`--limit` is per category and 1000 by default, so a new catalog is larger than the one above.
+A category without its key loads a small built-in sample instead (5 to 8 items, songs all
+46). `--source fixture` forces the sample, `--source live` forces the outside catalog.
+
+Running it again updates items and never duplicates them: an item is identified by its
+category and its id in the source. The vector and the keyword index of each item are written
+at the same time, so a search only reads the database.
+
+## Copying it to a hosted database
 
 ```bash
-python -m scripts.backfill_posters       # OMDb posters for movies/tv rows missing one
-python -m scripts.backfill_song_covers    # iTunes covers for catalog songs
+docker compose exec api python -m scripts.load_catalog
 ```
 
-## Gotcha
+It asks for the address of the other database and doesn't show it. Then it creates or updates the
+tables there and copies every item with its vector, so nothing is downloaded or calculated again.
+A second run writes only what has changed. It never deletes anything, and accounts, searches and
+titles from outside the catalog stay at home. The 2,723 items take 27 MB.
 
-If an old ingest left **stale duplicates** (e.g. a title changed upstream), the unique
-constraint is on `external_id`, not title — so a source that changes an item's id
-creates a new row. Re-running `--source fixture` reconciles to the bundled set. When
-testing prompt/query changes on a repeated query, remember search responses are cached
-in Redis: `docker compose exec redis redis-cli FLUSHALL`.
+## What text is stored
+
+The search can only match what the text says, so the adapters collect more than the short
+blurb:
+
+- **Actors**: the biography plus the roles they are known for and what those films are about.
+  People remember "the one who plays Neo", not where someone was born.
+- **Books**: the description, or the first sentence if there is none, or else the subjects.
+  Plus the author. Titles are the English ones.
+- **Songs**: what the song is about, plus title and artist.
+
+## Titles from outside the catalog
+
+If the model names a title the catalog doesn't have, it is stored with an id starting with
+`gpt:`, a cover from the matching source, and no vector. It can be saved and shared, but
+search never finds it.

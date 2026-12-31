@@ -1,13 +1,13 @@
 # Production stack. Differs from docker-compose.yml (development) in the ways that
 # matter for a public deployment:
 #   - Postgres/Redis are NOT published to the host (internal network only).
-#   - No `--reload`; the API runs the image's production CMD.
+#   - The code comes from the image, without `--reload`.
 #   - Frontend is a built static bundle served by nginx, not the Vite dev server.
 #   - Secrets come from the environment; there are no baked-in defaults.
 #
 # Usage:
-#   cp .env.example .env.prod   # then fill in STRONG secrets (see README "Deploying")
-#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#   cp .env.example .env.prod   # then fill in STRONG secrets (see README "Deploy it")
+#   docker compose -p misremember-prod -f docker-compose.prod.yml --env-file .env.prod up -d --build
 #
 # Put a TLS-terminating reverse proxy (nginx/Caddy/Traefik) in front of the frontend
 # service and only expose that. ENV=production makes the API require a real JWT_SECRET,
@@ -44,15 +44,13 @@ services:
     env_file: .env.prod
     environment:
       ENV: production
+      CLIENT_IP_HEADER: x-real-ip   # set by frontend/nginx.conf
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
-    # No volume mount, no --reload — uses the image's production CMD. Migrations still
-    # run on start via a one-shot before the server (kept in the image entrypoint /
-    # or run manually: docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head).
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   frontend:
@@ -62,7 +60,7 @@ services:
     depends_on:
       - api
     ports:
-      - "8080:8080"   # front this with your TLS reverse proxy
+      - "127.0.0.1:8080:8080"   # only for the TLS proxy on this machine
     restart: unless-stopped
 
 volumes:

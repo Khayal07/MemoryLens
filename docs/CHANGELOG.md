@@ -1,7 +1,7 @@
 # Changelog
 
-The build history of MemoryLens, oldest to newest. Grouped by phase; commit hashes in
-parentheses. See `git log` for the full record.
+Oldest first. Numbers and names in older entries are from their time; the current ones are in
+the README. `git log` has the full record.
 
 ## Foundation (Phases 0–8)
 
@@ -71,6 +71,26 @@ The core product, built in eight phases.
   [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md).
 - **Security hardening** (`368a316`→`4e1aa5d`): login-required search + per-user rate
   limit & daily quota, feedback IDOR fix, similar-items cap, JWT prod fail-fast,
-  docs/metrics gating, security headers, production compose + non-root images. See
+  docs/metrics gating, security headers, production compose + non-root API image. See
   [SECURITY.md](SECURITY.md).
 - **Documentation**: this `docs/` set.
+
+## December 2026: rework
+
+- **Name**: MemoryLens became Misremember. Repository, database and package names stayed.
+- **Search**: catalog texts of actors and books rewritten, exact title matching, results show
+  the matching catalog sentences, `gpt-6-luna` replaces the discontinued `gpt-4.1-nano`.
+- **Evaluation**: two new query sets, stricter scoring, everything measured again.
+  See [../backend/eval/RESULTS.md](../backend/eval/RESULTS.md).
+- **Security**: limits survive forged headers and a Redis failure, keys stay out of logs,
+  usage figures are per user, prompt injection tests. See [SECURITY.md](SECURITY.md).
+- **Interface**: rebuilt from scratch around the matching sentences, with a dark and a light
+  theme. The menus and switches are glass, with a lens that can be dragged. The fragment board,
+  the star map with zoom and the confidence rings are gone.
+- **Tests**: integration tests against a real Postgres, and the first frontend tests.
+- **Local models**: ONNX Runtime instead of PyTorch, with the same weights and the same results.
+  The model files are part of the image. `EMBEDDING_MODEL` and `RERANKER_MODEL` are gone, their
+  versions are pinned in `backend/scripts/fetch_models.py`.
+- **Hosting**: runs on Vercel with Neon and Upstash. Limits are counted in Postgres while Redis is
+  down, a sleeping database gets a second try, and the page says when the server is waking up.
+  `scripts.load_catalog` copies the local catalog into a hosted database.

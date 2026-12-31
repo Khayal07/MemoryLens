@@ -1,129 +1,114 @@
-"""Fixed-window rate limiting + a daily quota, backed by Redis. Fails open: if Redis
-is unreachable we allow the request rather than taking the API down.
+"""Request limits, counted in Redis. While Redis is down they are counted in the database: an
+outage must not switch off login limits or the cap on paid searches. Memory would not do,
+because on Vercel several copies of the app run side by side."""
 
-Two identity strategies:
-- `rate_limiter` keys off the client IP — used by auth endpoints (no user yet).
-- `user_rate_limiter` / `daily_quota` key off the authenticated user id (falling back
-  to IP for anonymous callers) so one account can't monopolise an expensive endpoint,
-  and so a shared reverse-proxy IP doesn't lump every user into one bucket.
+from datetime import UTC, datetime, timedelta
 
-`/search` triggers a paid LLM call, so it carries BOTH a per-minute burst limit and a
-per-day quota (a hard ceiling on how much any one user can spend)."""
-
-import datetime as dt
-
-import jwt
 import redis
 import structlog
-from fastapi import Depends, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Request
+from sqlalchemy import case, delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 
-from app.core.errors import RateLimitedError
-from app.core.security import decode_token
+from app.core.config import get_settings
+from app.core.errors import DailyLimitError, RateLimitedError
+from app.core.security import token_matches
+from app.infra.db import make_engine
+from app.infra.models import RateLimit
 from app.infra.redis import get_redis, note_redis_failure, redis_unavailable
 
 log = structlog.get_logger()
 
-_bearer = HTTPBearer(auto_error=False)
+# Its own connections: most requests hold one from the main pool while they are counted. With
+# one pool for both, parallel requests could take all of them and wait for each other.
+_counters = make_engine(
+    get_settings().database_url, pool_size=1, max_overflow=1, pool_recycle=240, pool_pre_ping=True
+)
 
 
-def _client_ip(request: Request) -> str:
-    """The real client IP. Behind our own reverse proxy that's the first hop in
-    X-Forwarded-For; for a direct connection it's the socket peer. Only deploy the
-    app behind a proxy that overwrites XFF, or a client can spoof its bucket."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def hit(
+    key: str,
+    limit: int,
+    window_seconds: int,
+    error: RateLimitedError | None = None,
+) -> None:
+    """Count one use of `key` and raise once it exceeds `limit` in a fixed window."""
+    if _count(key, window_seconds) > limit:
+        raise error or RateLimitedError("Too many requests. Please slow down.")
 
 
-def _identity(request: Request, creds: HTTPAuthorizationCredentials | None) -> str:
-    """`user:<id>` for a valid access token, else `ip:<addr>`. Per-user keying gives
-    fair limits that survive a shared proxy IP."""
-    if creds is not None:
-        try:
-            payload = decode_token(creds.credentials)
-            if payload.get("type") == "access":
-                return f"user:{payload['sub']}"
-        except jwt.PyJWTError:
-            pass  # fall through to IP for an invalid/expired token
-    return f"ip:{_client_ip(request)}"
-
-
-def _incr_with_ttl(key: str, ttl_seconds: int) -> int:
-    """Increment a counter, setting its TTL on first use (fixed window)."""
-    client = get_redis()
-    count = client.incr(key)
-    if count == 1:
-        client.expire(key, ttl_seconds)
-    return count
-
-
-def _seconds_until_utc_midnight() -> int:
-    now = dt.datetime.now(dt.UTC)
-    midnight = (now + dt.timedelta(days=1)).replace(
-        hour=0, minute=0, second=0, microsecond=0
+def charge_search(user_id: int) -> None:
+    """Count one search that calls paid models, against the user's day and everybody's."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    rest_of_day = max(1, int((midnight - now).total_seconds()))
+    hit(
+        f"q:search:user:{user_id}:{now.date()}",
+        settings.search_daily_quota,
+        rest_of_day,
+        DailyLimitError("Daily search limit reached. Please try again tomorrow."),
     )
-    return max(1, int((midnight - now).total_seconds()))
+    hit(
+        f"q:search:all:{now.date()}",
+        settings.search_daily_total,
+        rest_of_day,
+        DailyLimitError("Misremember has reached its search limit for today. Try again tomorrow."),
+    )
 
 
-def rate_limiter(scope: str, limit: int, window_seconds: int = 60):
-    """IP-keyed fixed-window limiter (auth endpoints — there's no user yet)."""
-
-    def dependency(request: Request) -> None:
-        if redis_unavailable():
-            return  # circuit open — fail open without a slow connect attempt
-        key = f"rl:{scope}:ip:{_client_ip(request)}"
+def _count(key: str, window_seconds: int) -> int:
+    if not redis_unavailable():
         try:
-            if _incr_with_ttl(key, window_seconds) > limit:
-                raise RateLimitedError("Too many requests. Please slow down.")
+            with get_redis().pipeline() as pipe:
+                # One transaction, so a crash can't leave a counter without an expiry.
+                pipe.set(key, 0, ex=window_seconds, nx=True)
+                pipe.incr(key)
+                return pipe.execute()[1]
         except redis.RedisError as exc:
             note_redis_failure()
-            log.warning("rate_limit.redis_unavailable", error=str(exc))  # fail open
-
-    return dependency
-
-
-def user_rate_limiter(scope: str, limit: int, window_seconds: int = 60):
-    """Identity-aware fixed-window limiter: per-user when authenticated, per-IP
-    otherwise. Use on expensive endpoints so one account can't burst them."""
-
-    def dependency(
-        request: Request,
-        creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    ) -> None:
-        if redis_unavailable():
-            return  # circuit open — fail open without a slow connect attempt
-        key = f"rl:{scope}:{_identity(request, creds)}"
-        try:
-            if _incr_with_ttl(key, window_seconds) > limit:
-                raise RateLimitedError("Too many requests. Please slow down.")
-        except redis.RedisError as exc:
-            note_redis_failure()
-            log.warning("rate_limit.redis_unavailable", error=str(exc))  # fail open
-
-    return dependency
+            log.warning("rate_limit.redis_unavailable", error=type(exc).__name__)
+    return _count_in_database(key, window_seconds)
 
 
-def daily_quota(scope: str, limit: int):
-    """Per-identity daily cap that resets at UTC midnight — a hard budget ceiling on a
-    paid resource, independent of the per-minute pacing."""
+def _count_in_database(key: str, window_seconds: int) -> int:
+    ends = func.now() + timedelta(seconds=window_seconds)
+    over = RateLimit.expires_at <= func.now()
+    count = (
+        insert(RateLimit)
+        .values(key=key, count=1, expires_at=ends)
+        .on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "count": case((over, 1), else_=RateLimit.count + 1),
+                "expires_at": case((over, ends), else_=RateLimit.expires_at),
+            },
+        )
+        .returning(RateLimit.count)
+    )
+    # Rows that another request is counting on right now are left for the next time. Waiting
+    # for them could end with two requests waiting for each other.
+    ended = select(RateLimit.key).where(over).with_for_update(skip_locked=True)
+    with _counters.begin() as connection:
+        used = connection.execute(count).scalar_one()
+        if used == 1:
+            connection.execute(delete(RateLimit).where(RateLimit.key.in_(ended)))
+    return used
 
-    def dependency(
-        request: Request,
-        creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    ) -> None:
-        if redis_unavailable():
-            return  # circuit open — fail open without a slow connect attempt
-        day = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
-        key = f"q:{scope}:{_identity(request, creds)}:{day}"
-        try:
-            if _incr_with_ttl(key, _seconds_until_utc_midnight()) > limit:
-                raise RateLimitedError(
-                    "Daily search limit reached. Please try again tomorrow."
-                )
-        except redis.RedisError as exc:
-            note_redis_failure()
-            log.warning("rate_limit.redis_unavailable", error=str(exc))  # fail open
 
-    return dependency
+def client_ip(request: Request) -> str:
+    """The address the limits count for. A caller can send any header, so only two are
+    believed: the one our website sends together with ORIGIN_SECRET, and the one that the
+    server in front of the API overwrites (CLIENT_IP_HEADER)."""
+    settings, headers = get_settings(), request.headers
+    if visitor := headers.get("x-visitor-ip"):
+        if settings.origin_secret and token_matches(
+            headers.get("x-origin-secret"), settings.origin_secret
+        ):
+            return visitor.strip()
+        # Either forged, or ORIGIN_SECRET is not the same in both projects. Then all visitors
+        # of the website count as one.
+        log.warning("client_ip.origin_secret_wrong")
+    if settings.client_ip_header and (value := headers.get(settings.client_ip_header)):
+        return value.strip()
+    return request.client.host if request.client else "unknown"

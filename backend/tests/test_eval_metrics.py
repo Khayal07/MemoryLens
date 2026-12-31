@@ -1,6 +1,12 @@
 """Unit tests for the eval harness's pure metric functions (scripts/run_eval.py)."""
 
-from scripts.run_eval import find_rank, mean_reciprocal_rank, recall_at_k
+from scripts.run_eval import (
+    find_rank,
+    grounded_at_1,
+    mean_reciprocal_rank,
+    missing_titles,
+    recall_at_k,
+)
 
 
 class TestFindRank:
@@ -13,9 +19,12 @@ class TestFindRank:
     def test_miss_returns_none(self):
         assert find_rank(["Zombie"], ["Creep", "Imagine"]) is None
 
-    def test_loose_franchise_match(self):
-        # same_title containment: a remaster/sequel row still counts as a hit.
-        assert find_rank(["The Last Of Us"], ["The Last Of Us Remastered"]) == 1
+    def test_title_contained_in_another_is_not_a_hit(self):
+        assert find_rank(["Dark"], ["Dark Matter", "Stranger Things"]) is None
+        assert find_rank(["It"], ["Titanic"]) is None
+
+    def test_punctuation_and_case_are_ignored(self):
+        assert find_rank(["Don't Stop Believin'"], ["DON'T STOP BELIEVIN"]) == 1
 
     def test_any_expected_alias_counts(self):
         assert (
@@ -54,3 +63,21 @@ class TestMRR:
 
     def test_empty_is_zero(self):
         assert mean_reciprocal_rank([]) == 0.0
+
+
+def test_grounded_at_1_ignores_answers_from_model_knowledge():
+    cases = [
+        {"rank": 1, "grounded": True},
+        {"rank": 1, "grounded": False},
+        {"rank": 2, "grounded": True},
+    ]
+    assert grounded_at_1(cases) == 1 / 3
+
+
+def test_missing_titles_accepts_any_alias():
+    cases = [
+        {"id": "a", "category": "books", "expected": ["Metamorphosis", "Die Verwandlung"]},
+        {"id": "b", "category": "tv", "expected": ["Dark"]},
+    ]
+    catalog = {"books": ["die-verwandlung"], "tv": ["dark-matter"]}
+    assert missing_titles(cases, catalog) == ["b Dark"]

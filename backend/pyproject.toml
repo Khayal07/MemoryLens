@@ -1,11 +1,10 @@
 [project]
 name = "memorylens-backend"
 version = "0.1.0"
-description = "MemoryLens API — find what you partially remember"
+description = "Misremember API — find what you partially remember"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
-    "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
     "email-validator>=2.2",
@@ -14,23 +13,25 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pgvector>=0.3",
     "redis>=5.1",
+    "certifi>=2024.8",
     "argon2-cffi>=23.1",
-    "pyjwt>=2.9",
+    "pyjwt>=2.15",
     "httpx>=0.27",
     "structlog>=24.4",
     "prometheus-client>=0.21",
+    "numpy>=2.1",
+    "onnxruntime>=1.20",
+    "tokenizers>=0.21,<1",
 ]
 
 [project.optional-dependencies]
-ai = [
-    "sentence-transformers>=3.2",
+# Vercel brings its own server.
+server = [
+    "uvicorn[standard]>=0.32",
 ]
 dev = [
     "ruff>=0.7",
-    "black>=24.10",
     "pytest>=8.3",
-    "pytest-asyncio>=0.24",
-    "mypy>=1.13",
 ]
 
 [tool.ruff]
@@ -42,12 +43,7 @@ select = ["E", "F", "I", "UP", "B", "C4"]
 # B008: FastAPI dependency injection legitimately calls Depends() in defaults.
 ignore = ["B008"]
 
-[tool.black]
-line-length = 100
-target-version = ["py312"]
-
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [build-system]
@@ -56,3 +52,13 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.uv]
+# Only Vercel installs with uv. The tokenizer needs this package only for downloads.
+override-dependencies = ["huggingface-hub ; python_version < '3'"]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.vercel.scripts]
+build = "uv run scripts/fetch_models.py"

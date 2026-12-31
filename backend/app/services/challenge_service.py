@@ -1,4 +1,4 @@
-"""Daily challenge: reverse MemoryLens. One secret catalog item per day; the player
+"""Daily challenge: the search in reverse. One secret catalog item per day; the player
 guesses from up to three progressively revealing clues. The pick is deterministic
 (hash of the ISO date, rotating category) so every player gets the same item; the
 LLM writes the clues once when the day's row is created and they are stored.
@@ -6,66 +6,63 @@ LLM writes the clues once when the day's row is created and they are stored.
 Guess checking reuses the pipeline's loose title matching (app/ai/matching.py)."""
 
 import hashlib
-import json
 import re
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import structlog
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.ai.llm import LLMError
-from app.ai.matching import same_title
+from app.ai.llm_output import Clues, LLMOutputError, parse_reply
+from app.ai.matching import FILLER, is_correct_guess, slug
 from app.ai.prompts import challenge as challenge_prompt
-from app.core.errors import NotFoundError, ValidationError
-from app.infra.models import Category, ChallengeAttempt, DailyChallenge, Item
+from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.infra.models import (
+    OUTSIDE_PREFIX,
+    Category,
+    ChallengeAttempt,
+    DailyChallenge,
+    Item,
+)
 from app.schemas.challenge import ChallengeAnswer, ChallengeState
 
 log = structlog.get_logger()
 
 GUESS_LIMIT = 3
-_JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
-# Title words shorter than this, or in this set, don't count as an answer leak.
-_STOPWORDS = {"the", "and", "of", "a", "an", "in", "on", "for", "with", "to"}
 
 
-def get_state(db: Session, user_id: int, llm=None) -> ChallengeState:
-    ch = _get_or_create_today(db, llm)
+def get_state(db: Session, user_id: int) -> ChallengeState:
+    ch = _get_or_create_today(db)
     attempt = _get_attempt(db, user_id, ch.id)
-    return _to_state(db, ch, attempt)
+    return _to_state(ch, attempt)
 
 
-def submit_guess(db: Session, user_id: int, guess: str, llm=None) -> ChallengeState:
+def submit_guess(db: Session, user_id: int, number: int, guess: str) -> ChallengeState:
     guess = guess.strip()
     if not guess:
         raise ValidationError("Guess cannot be empty.")
-    ch = _get_or_create_today(db, llm)
-    attempt = _get_attempt(db, user_id, ch.id)
-    if attempt is None:
-        # Explicit zeros: column defaults only apply at INSERT, not at construction.
-        attempt = ChallengeAttempt(
-            user_id=user_id, challenge_id=ch.id, guesses_used=0, solved=False
-        )
-        db.add(attempt)
+    ch = _get_or_create_today(db)
+    if ch.id != number:
+        raise ConflictError("This challenge is over. There is a new one.")
+    attempt = _lock_attempt(db, user_id, ch.id)
     if attempt.solved or attempt.guesses_used >= GUESS_LIMIT:
-        raise ValidationError("Today's challenge is already finished.")
+        raise ConflictError("Today's challenge is already finished.")
 
     attempt.guesses_used += 1
-    correct = same_title(guess, ch.item.title)
+    correct = is_correct_guess(guess, ch.item.title)
     if correct:
         attempt.solved = True
     db.commit()
-    return _to_state(db, ch, attempt, correct=correct)
+    return _to_state(ch, attempt, correct=correct)
 
 
 # --- state assembly ---------------------------------------------------------
 
 
 def _to_state(
-    db: Session,
-    ch: DailyChallenge,
-    attempt: ChallengeAttempt | None,
-    correct: bool | None = None,
+    ch: DailyChallenge, attempt: ChallengeAttempt | None, correct: bool | None = None
 ) -> ChallengeState:
     guesses_used = attempt.guesses_used if attempt else 0
     solved = bool(attempt and attempt.solved)
@@ -73,11 +70,10 @@ def _to_state(
     clues = list(ch.clues or [])
     # One clue up front; each wrong guess earns the next. Finished shows everything.
     revealed = len(clues) if finished else min(guesses_used + 1, len(clues))
-    category = db.get(Category, ch.item.category_id)
     return ChallengeState(
         number=ch.id,
         date=ch.challenge_date.isoformat(),
-        category=category.display_name if category else "",
+        category=ch.item.category.key,
         clues=clues[:revealed],
         clues_total=len(clues),
         guesses_used=guesses_used,
@@ -106,21 +102,49 @@ def _get_attempt(db: Session, user_id: int, challenge_id: int) -> ChallengeAttem
     ).scalar_one_or_none()
 
 
+def _lock_attempt(db: Session, user_id: int, challenge_id: int) -> ChallengeAttempt:
+    """The player's attempt row, locked until commit. Without the lock, guesses sent in
+    parallel would all read the same count and get past the limit."""
+    db.execute(
+        insert(ChallengeAttempt)
+        .values(user_id=user_id, challenge_id=challenge_id, guesses_used=0, solved=False)
+        .on_conflict_do_nothing(constraint="uq_attempt_user_challenge")
+    )
+    return db.execute(
+        select(ChallengeAttempt)
+        .where(
+            ChallengeAttempt.user_id == user_id,
+            ChallengeAttempt.challenge_id == challenge_id,
+        )
+        .with_for_update()
+    ).scalar_one()
+
+
 # --- challenge creation -------------------------------------------------------
 
 
-def _get_or_create_today(db: Session, llm=None) -> DailyChallenge:
-    today = datetime.now(timezone.utc).date()
-    ch = db.execute(
-        select(DailyChallenge).where(DailyChallenge.challenge_date == today)
-    ).scalar_one_or_none()
+def _get_or_create_today(db: Session) -> DailyChallenge:
+    today = datetime.now(UTC).date()
+    stored = select(DailyChallenge).where(DailyChallenge.challenge_date == today)
+    ch = db.execute(stored).scalar_one_or_none()
     if ch is not None:
         return ch
     item = _pick_item(db, today)
-    ch = DailyChallenge(challenge_date=today, item_id=item.id, clues=_clues_for(item, llm))
-    db.add(ch)
+    # The row is stored with plain clues first. Only the request that created it pays for
+    # written ones, however many players open the page at the same moment.
+    created = db.execute(
+        insert(DailyChallenge)
+        .values(challenge_date=today, item_id=item.id, clues=_fallback_clues(item))
+        .on_conflict_do_nothing(index_elements=["challenge_date"])
+        .returning(DailyChallenge.id)
+    ).scalar_one_or_none()
     db.commit()
-    db.refresh(ch)
+    ch = db.execute(stored).scalar_one()
+    if created is not None:
+        category = item.category.display_name
+        db.commit()  # the model takes seconds, so the connection goes back first
+        ch.clues = _clues_for(item, category)
+        db.commit()
     return ch
 
 
@@ -137,25 +161,23 @@ def _pick_item(db: Session, day: date) -> Item:
         eligible = (
             (Item.category_id == cat.id)
             & Item.image_url.is_not(None)
-            & Item.external_id.notlike("gpt:%")
+            & ~Item.external_id.startswith(OUTSIDE_PREFIX)
         )
         count = db.execute(select(func.count(Item.id)).where(eligible)).scalar_one()
         if not count:
             continue
-        item = db.execute(
+        return db.execute(
             select(Item).where(eligible).order_by(Item.id).offset(seed % count).limit(1)
         ).scalar_one()
-        return item
     raise NotFoundError("No eligible catalog items for a challenge.")
 
 
 # --- clue generation ----------------------------------------------------------
 
 
-def _clues_for(item: Item, llm=None) -> list[str]:
+def _clues_for(item: Item, category: str, llm=None) -> list[str]:
     """Three stored clues: LLM-written when possible, with any clue that leaks the
     title dropped, topped up from a deterministic masked-description fallback."""
-    category = item.category
     clues: list[str] = []
     if llm is None:
         from app.ai.llm import LLMClient
@@ -163,13 +185,12 @@ def _clues_for(item: Item, llm=None) -> list[str]:
         llm = LLMClient()
     try:
         raw = llm.complete_json(
-            challenge_prompt.SYSTEM_PROMPT.format(category=category.display_name),
-            challenge_prompt.build_user_prompt(
-                category.display_name, item.title, item.description
-            ),
+            challenge_prompt.SYSTEM_PROMPT.format(category=category),
+            challenge_prompt.build_user_prompt(category, item.title, item.description),
         )
-        clues = [c for c in _parse_clues(raw) if c.strip() and not _leaks_title(c, item.title)]
-    except (LLMError, ValueError) as exc:
+        written = parse_reply(raw, Clues).clues[:3]
+        clues = [c for c in written if c and not _leaks_title(c, item.title)]
+    except (LLMError, LLMOutputError) as exc:
         log.warning("challenge.clues_failed", error=str(exc))
     # Top up positionally so a dropped clue 3 is replaced by the MOST revealing
     # fallback, keeping the cryptic→giveaway progression.
@@ -177,46 +198,30 @@ def _clues_for(item: Item, llm=None) -> list[str]:
     return (clues + fallback[len(clues):])[:3]
 
 
-def _parse_clues(raw: str) -> list[str]:
-    match = _JSON_OBJECT.search(raw or "")
-    if not match:
-        raise ValueError("No JSON object in clue response.")
-    data = json.loads(match.group(0))
-    clues = data.get("clues")
-    if not isinstance(clues, list):
-        raise ValueError("Clue response missing a 'clues' list.")
-    return [str(c) for c in clues][:3]
-
-
 def _title_tokens(title: str) -> set[str]:
-    return {
-        t
-        for t in re.findall(r"[a-z0-9]+", title.lower())
-        if len(t) >= 3 and t not in _STOPWORDS
-    }
+    return {t for t in slug(title).split("-") if len(t) >= 3 and t not in FILLER}
 
 
 def _leaks_title(clue: str, title: str) -> bool:
-    words = set(re.findall(r"[a-z0-9]+", clue.lower()))
-    return bool(_title_tokens(title) & words)
+    return bool(_title_tokens(title) & {slug(word) for word in re.findall(r"\w+", clue)})
 
 
 def _mask_title(text: str, title: str) -> str:
-    for token in _title_tokens(title):
-        text = re.sub(rf"(?i)\b{re.escape(token)}\b", "▮▮▮", text)
-    return text
+    hidden = _title_tokens(title)
+    return re.sub(r"\w+", lambda m: "▮▮▮" if slug(m.group()) in hidden else m.group(), text)
 
 
 def _fallback_clues(item: Item) -> list[str]:
     """Network-free clues from the item's own description with the title masked out,
     split into progressively longer reveals."""
-    display = item.category.display_name if item.category else "catalog"
     masked = _mask_title(item.description or "", item.title).strip()
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", masked) if s.strip()]
-    first = sentences[0] if sentences else "Its description is a mystery even to us."
+    first = sentences[0] if sentences else "The catalog has no description of it."
+    year = (item.item_metadata or {}).get("year")
+    words = len(item.title.split())
     rest = " ".join(sentences[1:3]) or first
     return [
-        f"Today's secret hides in the {display} shelf of the catalog.",
+        f"It came out in {year}." if year else f"The name has {words} word{'s' * (words > 1)}.",
         first[:160],
         rest[:220],
     ]

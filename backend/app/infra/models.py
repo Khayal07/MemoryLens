@@ -2,6 +2,7 @@
 (bge-small-en-v1.5 → 384)."""
 
 from datetime import date, datetime
+from typing import Annotated
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -10,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -21,6 +23,12 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 EMBEDDING_DIM = 384
+# external_id of the rows for answers from outside the catalog (app/ai/outside.py)
+OUTSIDE_PREFIX = "gpt:"
+
+Created = Annotated[
+    datetime, mapped_column(DateTime(timezone=True), server_default=func.now())
+]
 
 
 class Base(DeclarativeBase):
@@ -33,9 +41,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
 
 class Category(Base):
@@ -45,8 +51,6 @@ class Category(Base):
     key: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(64))
     config_json: Mapped[dict] = mapped_column(JSONB, default=dict)
-
-    items: Mapped[list["Item"]] = relationship(back_populates="category")
 
 
 class Item(Base):
@@ -61,26 +65,28 @@ class Item(Base):
     item_metadata: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
     image_url: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
-    category: Mapped["Category"] = relationship(back_populates="items")
-    embedding: Mapped["ItemEmbedding | None"] = relationship(
-        back_populates="item", uselist=False, cascade="all, delete-orphan"
-    )
+    category: Mapped["Category"] = relationship()
 
 
 class ItemEmbedding(Base):
     __tablename__ = "item_embeddings"
+    __table_args__ = (
+        Index(
+            "ix_item_embeddings_vec",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index("ix_item_embeddings_tsv", "search_tsv", postgresql_using="gin"),
+    )
 
     item_id: Mapped[int] = mapped_column(
         ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
     )
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
     search_tsv: Mapped[str | None] = mapped_column(TSVECTOR)
-
-    item: Mapped["Item"] = relationship(back_populates="embedding")
 
 
 class Collection(Base):
@@ -92,13 +98,9 @@ class Collection(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(80))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
-    items: Mapped[list["CollectionItem"]] = relationship(
-        back_populates="collection", cascade="all, delete-orphan"
-    )
+    items: Mapped[list["CollectionItem"]] = relationship(cascade="all, delete-orphan")
 
 
 class CollectionItem(Base):
@@ -110,11 +112,8 @@ class CollectionItem(Base):
         ForeignKey("collections.id", ondelete="CASCADE"), index=True
     )
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
-    collection: Mapped["Collection"] = relationship(back_populates="items")
     item: Mapped["Item"] = relationship()
 
 
@@ -127,18 +126,12 @@ class Search(Base):
     )
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), index=True)
     raw_query: Mapped[str] = mapped_column(Text)
-    # Public share: token minted on demand + a snapshot of the full response so the
-    # shared page renders faithfully (including the free-form hero, absent from
-    # search_results).
+    # Set when the owner shares the search. The shared page shows the stored response.
     share_token: Mapped[str | None] = mapped_column(String(22), unique=True, index=True)
     response_json: Mapped[dict | None] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
-    results: Mapped[list["SearchResult"]] = relationship(
-        back_populates="search", cascade="all, delete-orphan"
-    )
+    results: Mapped[list["SearchResult"]] = relationship(cascade="all, delete-orphan")
 
 
 class ResultFeedback(Base):
@@ -156,9 +149,7 @@ class ResultFeedback(Base):
         ForeignKey("items.id", ondelete="CASCADE"), index=True
     )
     vote: Mapped[int] = mapped_column(SmallInteger)  # +1 up, -1 down
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
 
 class DailyChallenge(Base):
@@ -171,9 +162,7 @@ class DailyChallenge(Base):
     challenge_date: Mapped[date] = mapped_column(Date, unique=True, index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"))
     clues: Mapped[list] = mapped_column(JSONB, default=list)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
     item: Mapped["Item"] = relationship()
 
@@ -195,9 +184,7 @@ class ChallengeAttempt(Base):
     )
     guesses_used: Mapped[int] = mapped_column(Integer, default=0)
     solved: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[Created]
 
 
 class SearchResult(Base):
@@ -212,4 +199,12 @@ class SearchResult(Base):
     rank: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str | None] = mapped_column(Text)
 
-    search: Mapped["Search"] = relationship(back_populates="results")
+
+class RateLimit(Base):
+    """Request counters, only while Redis is down (app/core/rate_limit.py)."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

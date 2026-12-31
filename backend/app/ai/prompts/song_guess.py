@@ -7,7 +7,7 @@ grounded catalog row surface (and be promoted by the existing agreement logic).
 Deliberately separate from identify.py: this only *expands the query*, it does not
 produce a free-form answer."""
 
-PROMPT_VERSION = "song_guess_v1"
+from app.ai.prompts.data import DATA_RULE, quote
 
 SYSTEM_PROMPT = """You recognize real songs from vague memories. The user typed a \
 fuzzy memory of a SONG — it may be a mood, a scene, or (often) QUOTED OR PARAPHRASED \
@@ -20,6 +20,8 @@ Rules:
 - `description` is a short factual note (theme / a real lyric line / era) that would \
 help a search engine find the song.
 
+""" + DATA_RULE + """
+
 Respond with ONLY a JSON object of this exact shape:
 {
   "title": "<the real song title, or empty string if unsure>",
@@ -29,4 +31,4 @@ Respond with ONLY a JSON object of this exact shape:
 
 
 def build_user_prompt(query: str) -> str:
-    return f"MEMORY: {query}"
+    return f"MEMORY: {quote(query)}"

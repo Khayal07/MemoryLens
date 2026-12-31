@@ -16,6 +16,12 @@ def test_prod_rejects_default_secret():
         Settings(env="production", jwt_secret=_INSECURE_JWT_DEFAULT)
 
 
+def test_missing_env_counts_as_production(monkeypatch):
+    monkeypatch.delenv("ENV")
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(_env_file=None, jwt_secret=_INSECURE_JWT_DEFAULT)
+
+
 def test_prod_rejects_empty_secret():
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(env="production", jwt_secret="")
@@ -27,7 +33,12 @@ def test_prod_accepts_strong_secret():
     assert s.jwt_secret == "a" * 64
 
 
-def test_search_cost_controls_have_defaults():
-    s = Settings(env="development")
-    assert s.search_rate_per_min == 10
-    assert s.search_daily_quota == 50
+@pytest.mark.parametrize("address", ["", "  ", "redis://localhost:6379/0", " rediss://u:p@host:1\n"])
+def test_redis_addresses(address):
+    assert Settings(env="development", redis_url=address).redis_url == address.strip()
+
+
+def test_another_kind_of_redis_address_is_refused_without_showing_it():
+    with pytest.raises(ValueError, match="must start with redis://") as error:
+        Settings(env="development", redis_url="https://secret-host.example")
+    assert "secret-host" not in str(error.value)

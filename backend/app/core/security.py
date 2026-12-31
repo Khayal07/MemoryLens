@@ -2,11 +2,12 @@
 and the current OWASP-preferred default over bcrypt. Tokens are stateless; the
 refresh token is distinguished by a `type` claim."""
 
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import Argon2Error, InvalidHashError
 
 from app.core.config import get_settings
 
@@ -21,8 +22,13 @@ def hash_password(password: str) -> str:
 def verify_password(password_hash: str, password: str) -> bool:
     try:
         return _ph.verify(password_hash, password)
-    except (VerifyMismatchError, ValueError):
+    except (Argon2Error, InvalidHashError):
         return False
+
+
+def token_matches(given: str | None, expected: str) -> bool:
+    """Constant-time check of a shared secret."""
+    return secrets.compare_digest((given or "").encode(), expected.encode())
 
 
 def _create_token(subject: str, token_type: str, ttl: timedelta) -> str:
@@ -45,4 +51,9 @@ def create_refresh_token(user_id: int) -> str:
 def decode_token(token: str) -> dict:
     """Decode + verify a token. Raises jwt.PyJWTError on any problem."""
     settings = get_settings()
-    return jwt.decode(token, settings.jwt_secret, algorithms=[_ALGO])
+    return jwt.decode(
+        token,
+        settings.jwt_secret,
+        algorithms=[_ALGO],
+        options={"require": ["sub", "exp"]},
+    )

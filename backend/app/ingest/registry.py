@@ -1,5 +1,4 @@
-"""Resolves a (category, source) pair to a concrete adapter. New categories or
-sources plug in here without touching the runner."""
+"""Chooses the data source of a category."""
 
 from app.core.config import get_settings
 from app.ingest.base import CategoryAdapter
@@ -29,9 +28,7 @@ def _has_key(category_key: str) -> bool:
         return bool(settings.tmdb_api_key)
     if category_key == "games":
         return bool(settings.rawg_api_key)
-    if category_key == "books":
-        return True  # OpenLibrary is keyless
-    return False
+    return category_key == "books"  # Open Library needs no key
 
 
 def get_adapter(category_key: str, source: str = "auto") -> CategoryAdapter:
@@ -48,7 +45,5 @@ def get_adapter(category_key: str, source: str = "auto") -> CategoryAdapter:
 
     # auto
     if _has_key(category_key):
-        live = _build_live(category_key)
-        if live is not None:
-            return live
+        return _build_live(category_key)
     return FixtureAdapter(category_key)

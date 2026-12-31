@@ -1,4 +1,4 @@
-"""Constellation: every item the user has found (search history) or saved
+"""Constellation: every item the user has found (the best match of a search) or saved
 (collections) as nodes, linked by pgvector cosine similarity. Free-form gpt:* rows
 have no embedding, so they float unlinked — included on purpose: they're real finds,
 just not verifiable against catalog vectors."""
@@ -30,56 +30,48 @@ _MIN_SIMILARITY = 0.55
 
 def build(db: Session, user_id: int) -> ConstellationResponse:
     nodes = _collect_nodes(db, user_id)
-    if not nodes:
-        return ConstellationResponse()
     edges = _similarity_edges(db, [n.id for n in nodes])
     return ConstellationResponse(nodes=nodes, edges=edges)
 
 
 def _collect_nodes(db: Session, user_id: int) -> list[ConstellationNode]:
-    # Items surfaced by the user's searches, most-seen first.
+    # The best match of each search, most-seen first. The rest are mostly wrong guesses.
     searched = db.execute(
         select(Item, Category.key, func.count(SearchResult.id).label("seen"))
         .join(SearchResult, SearchResult.item_id == Item.id)
         .join(Search, Search.id == SearchResult.search_id)
         .join(Category, Category.id == Item.category_id)
-        .where(Search.user_id == user_id)
+        .where(Search.user_id == user_id, SearchResult.rank == 0)
         .group_by(Item.id, Category.key)
         .order_by(func.count(SearchResult.id).desc(), Item.id.desc())
         .limit(_MAX_NODES)
     ).all()
 
-    # Items saved to any of the user's collections.
+    # Items saved to any of the user's collections, newest first.
     saved = db.execute(
         select(Item, Category.key)
         .join(CollectionItem, CollectionItem.item_id == Item.id)
         .join(Collection, Collection.id == CollectionItem.collection_id)
         .join(Category, Category.id == Item.category_id)
         .where(Collection.user_id == user_id)
+        .order_by(CollectionItem.created_at.desc())
         .limit(_MAX_NODES)
     ).all()
 
-    by_id: dict[int, ConstellationNode] = {}
-    for item, cat_key, seen in searched:
-        by_id[item.id] = ConstellationNode(
+    # Saved items first: the user chose those, so many searches must not crowd them out.
+    seen_counts = {item.id: seen for item, _, seen in searched}
+    found = {item.id: (item, key) for item, key in [*saved, *((i, k) for i, k, _ in searched)]}
+    return [
+        ConstellationNode(
             id=item.id,
             title=item.title,
-            category=cat_key,
+            category=key,
             image_url=item.image_url,
             source_url=item.source_url,
-            seen_count=int(seen),
+            seen_count=seen_counts.get(item.id, 1),
         )
-    for item, cat_key in saved:
-        if item.id not in by_id:
-            by_id[item.id] = ConstellationNode(
-                id=item.id,
-                title=item.title,
-                category=cat_key,
-                image_url=item.image_url,
-                source_url=item.source_url,
-                seen_count=1,
-            )
-    return list(by_id.values())[:_MAX_NODES]
+        for item, key in list(found.values())[:_MAX_NODES]
+    ]
 
 
 def _similarity_edges(db: Session, item_ids: list[int]) -> list[ConstellationEdge]:

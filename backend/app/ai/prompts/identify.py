@@ -1,7 +1,8 @@
-"""Free-form identification prompt. Used only when the grounded catalog fails to
-produce a confident match: the LLM names the most likely REAL item from its own
-world knowledge, so the user gets the actual answer instead of a wrong catalog
-pick. Kept separate from reasoning.py because this step is deliberately ungrounded."""
+"""Asks the model to name the item from its own knowledge, without showing it the catalog.
+Asked with every search and used only if the catalog has no confident match."""
+
+from app.ai.prompts.data import DATA_RULE, quote
+from app.ai.prompts.language import language_directive
 
 SYSTEM_PROMPT = """You identify a real {category} from a vague, fuzzy memory.
 Using your own knowledge, name the single most likely REAL, existing {category} \
@@ -30,6 +31,8 @@ did NOT mention.
 - Say what pins it down as exactly this one — and, if a similar {category} could be \
 confused with it, name that alternative and why it loses.
 
+""" + DATA_RULE + """
+
 Respond with ONLY a JSON object of this exact shape:
 {{
   "title": "<the real title, or empty string if unknown>",
@@ -47,6 +50,4 @@ rejected, if any>"
 
 
 def build_user_prompt(category_display: str, query: str, language: str | None = None) -> str:
-    from app.ai.prompts.language import language_directive
-
-    return f"CATEGORY: {category_display}\nMEMORY: {query}{language_directive(language)}"
+    return f"CATEGORY: {category_display}\nMEMORY: {quote(query)}{language_directive(language)}"

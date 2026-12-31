@@ -1,18 +1,43 @@
-"""Search DTOs — the contract between the pipeline and the API (Phase 5). The first
-result is the best match; the rest are alternatives. `suggestion` carries the soft
-category-mismatch nudge (never an automatic switch)."""
+"""What a search takes and returns. The first result is the best match."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import SafeText
+
 
 class SearchRequest(BaseModel):
-    category: str
-    query: str = Field(min_length=3, max_length=1000)
-    # The UI's active language: answers (reason/description/clarify) come back in it.
-    # "az" | "en"; anything else (or omitted) ⇒ auto-detect from the memory.
-    language: str | None = None
+    category: str = Field(max_length=32)
+    query: SafeText = Field(min_length=3, max_length=1000)
+    # The language answers come back in. Omitted: the language of the memory.
+    language: Literal["az", "en"] | None = None
+
+
+class SharedWord(BaseModel):
+    """The same word in both texts, as each spells it: "tattoos" and "tattooed"."""
+
+    said: str
+    found: str
+
+
+class Evidence(BaseModel):
+    """One part of the memory, in English if it was translated for the search, and the
+    closest sentence of the catalog text."""
+
+    said: str
+    found: str
+    closeness: float  # cosine similarity, 0 to 1
+    shared: list[SharedWord] = Field(default_factory=list)
+
+
+class Ranks(BaseModel):
+    """The place an item had in each step of the search. None: not among its results."""
+
+    meaning: int | None
+    words: int | None
+    close_reading: int
 
 
 class ResultItem(BaseModel):
@@ -30,6 +55,9 @@ class ResultItem(BaseModel):
     breakdown: dict[str, float] | None = None
     # Free-form only: the model's own sentence on why it is this confident.
     confidence_note: str | None = None
+    # Both empty for a title the model named itself.
+    evidence: list[Evidence] = Field(default_factory=list)
+    ranks: Ranks | None = None
 
 
 class MismatchSuggestion(BaseModel):
@@ -48,6 +76,12 @@ class SearchResponse(BaseModel):
     # Akinator mode: ONE follow-up question attached when the grounded match is weak;
     # the client re-searches with the answer folded into the query. None when confident.
     clarifying_question: str | None = None
+    # The language model didn't answer, so these results come from search alone.
+    degraded: bool = False
+    # The English text that was searched, if the memory had to be translated.
+    translation: str | None = None
+    # How many items of this category were searched.
+    catalog_size: int = 0
 
 
 class SearchSummary(BaseModel):

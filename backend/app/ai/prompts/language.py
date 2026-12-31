@@ -7,18 +7,10 @@ of matching the memory's own language."""
 _LANG_NAMES = {"az": "Azerbaijani", "en": "English"}
 
 
-def normalize_language(language: str | None) -> str | None:
-    """Coerce an incoming value to a supported code or None (unknown ⇒ auto-detect)."""
-    if not language:
-        return None
-    code = language.strip().lower()
-    return code if code in _LANG_NAMES else None
-
-
 def language_directive(language: str | None) -> str:
     """A directive appended to a user prompt to force the answer language, or "" for the
     default detect-from-memory behaviour."""
-    name = _LANG_NAMES.get(normalize_language(language) or "")
+    name = _LANG_NAMES.get(language)
     if not name:
         return ""
     return (

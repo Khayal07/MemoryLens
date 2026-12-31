@@ -1,22 +1,37 @@
 import type {
-  AnalyticsOverview,
-  Category,
-  ChallengeState,
+  CatalogItem,
   Collection,
-  ConstellationResponse,
+  DailyState,
+  MapResponse,
   SearchResponse,
   SearchSummary,
-  SimilarItem,
   Tokens,
+  UsageResponse,
   User,
 } from "./types";
 
 const BASE = "/api/v1";
-const TOKEN_KEY = "memorylens.tokens";
+export const TOKEN_KEY = "memorylens.tokens";
 
-export function getTokens(): Tokens | null {
-  const raw = localStorage.getItem(TOKEN_KEY);
-  return raw ? (JSON.parse(raw) as Tokens) : null;
+export const getTokens = (): Tokens | null => parseTokens(localStorage.getItem(TOKEN_KEY));
+
+export function parseTokens(stored: string | null): Tokens | null {
+  try {
+    return JSON.parse(stored ?? "null") as Tokens | null;
+  } catch {
+    return null;
+  }
+}
+
+/** The id of the user the tokens were made for. Only to notice that someone else signed in:
+ *  the server is the one that checks them. */
+export function userIn(tokens: Tokens | null): string | null {
+  try {
+    const payload = tokens!.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return (JSON.parse(atob(payload)) as { sub: string }).sub;
+  } catch {
+    return null;
+  }
 }
 
 export function setTokens(tokens: Tokens): void {
@@ -39,64 +54,71 @@ export class ApiError extends Error {
 
 export const SESSION_EXPIRED_EVENT = "memorylens:session-expired";
 
-// Single-flight refresh: many requests can 401 at once (e.g. a page load fires
-// several calls), but we mint exactly one new token pair and share it.
-let refreshInFlight: Promise<Tokens | null> | null = null;
+// Many requests can fail at once with an expired token. They share one refresh.
+let refreshing: Promise<void> | null = null;
 
-function refreshTokens(): Promise<Tokens | null> {
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    const refresh_token = getTokens()?.refresh_token;
-    if (!refresh_token) {
-      return sessionExpired();
-    }
-    try {
-      // Raw fetch — no Authorization header, no recursion back through request().
-      const resp = await fetch(`${BASE}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token }),
-      });
-      if (!resp.ok) return sessionExpired();
-      const tokens = (await resp.json()) as Tokens;
-      setTokens(tokens);
-      return tokens;
-    } catch {
-      return sessionExpired();
-    }
-  })();
-  return refreshInFlight.finally(() => {
-    refreshInFlight = null;
+function refreshTokens(): Promise<void> {
+  refreshing ??= renewTokens().finally(() => {
+    refreshing = null;
   });
+  return refreshing;
 }
 
-function sessionExpired(): null {
-  clearTokens();
-  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
-  return null;
+async function renewTokens(): Promise<void> {
+  const refresh_token = getTokens()?.refresh_token;
+  const resp = await fetch(`${BASE}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token }),
+  }).catch(() => null);
+  const tokens = resp?.ok ? ((await resp.json().catch(() => null)) as Tokens | null) : null;
+  // The user signed out meanwhile, or another tab was faster. Leave that as it is.
+  if (getTokens()?.refresh_token !== refresh_token) return;
+  if (resp?.status === 401) {
+    clearTokens();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    throw new ApiError(401, "session_expired", "Please sign in again.");
+  }
+  // Busy or down: the session itself may still be fine.
+  if (!tokens) throw new ApiError(503, "unavailable", "The server is busy.");
+  setTokens(tokens);
 }
+
+/** The server sleeps while nobody uses the site. Called when a visitor arrives, so that it is
+ *  awake by the time they sign in. */
+export function wakeUp(): void {
+  void fetch(`${BASE}/health`).catch(() => null);
+}
+
+/** Replies without a JSON error come from the hosting, not from our API. */
+const codeOf = (status: number) => ([502, 503, 504].includes(status) ? "unavailable" : "error");
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const doFetch = (accessToken?: string): Promise<Response> => {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(options.headers as Record<string, string>),
-    };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    return fetch(`${BASE}${path}`, { ...options, headers });
-  };
+  const user = userIn(getTokens());
 
-  let resp = await doFetch(getTokens()?.access_token);
+  /** Sends the request as the user who started it. If they signed out before the reply
+   *  came, nobody gets it. */
+  async function send(): Promise<Response> {
+    stopIfUserChanged();
+    const token = getTokens()?.access_token;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const resp = await fetch(`${BASE}${path}`, { ...options, headers });
+    stopIfUserChanged();
+    return resp;
+  }
+  function stopIfUserChanged(): void {
+    if (user && userIn(getTokens()) !== user) {
+      throw new ApiError(401, "signed_out", "Signed out.");
+    }
+  }
 
-  // An expired access token 401s; transparently refresh once and retry. Skip
-  // /auth/* so a bad login/refresh doesn't loop.
-  if (
-    resp.status === 401 &&
-    !path.startsWith("/auth/") &&
-    getTokens()?.refresh_token
-  ) {
-    const refreshed = await refreshTokens();
-    if (refreshed) resp = await doFetch(refreshed.access_token);
+  let resp = await send();
+  // A 401 from login or register is about the password, not the token.
+  const aboutPassword = path === "/auth/login" || path === "/auth/register";
+  if (resp.status === 401 && !aboutPassword && getTokens()) {
+    await refreshTokens();
+    resp = await send();
   }
 
   if (resp.status === 204) return undefined as T;
@@ -104,15 +126,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await resp.json().catch(() => null);
   if (!resp.ok) {
     const err = data?.error ?? {};
-    throw new ApiError(resp.status, err.code ?? "error", err.message ?? "Something went wrong.");
+    throw new ApiError(resp.status, err.code ?? codeOf(resp.status), err.message ?? "Something went wrong.");
   }
   return data as T;
 }
 
 export const api = {
-  categories: () => request<Category[]>("/categories"),
-
-  search: (category: string, query: string, language?: string) =>
+  search: (category: string, query: string, language: string) =>
     request<SearchResponse>("/search", {
       method: "POST",
       body: JSON.stringify({ category, query, language }),
@@ -134,7 +154,9 @@ export const api = {
 
   history: () => request<SearchSummary[]>("/searches"),
 
-  similar: (itemId: number) => request<SimilarItem[]>(`/items/${itemId}/similar`),
+  pastSearch: (id: string) => request<SearchResponse>(`/searches/${encodeURIComponent(id)}`),
+
+  similar: (itemId: number) => request<CatalogItem[]>(`/items/${itemId}/similar`),
 
   collections: () => request<Collection[]>("/collections"),
 
@@ -168,17 +190,17 @@ export const api = {
   createShare: (searchId: number) =>
     request<{ token: string }>(`/searches/${searchId}/share`, { method: "POST" }),
 
-  getShared: (token: string) => request<SearchResponse>(`/share/${token}`),
+  getShared: (token: string) => request<SearchResponse>(`/share/${encodeURIComponent(token)}`),
 
-  analytics: () => request<AnalyticsOverview>("/analytics"),
+  usage: () => request<UsageResponse>("/analytics"),
 
-  constellation: () => request<ConstellationResponse>("/constellation"),
+  map: () => request<MapResponse>("/constellation"),
 
-  challengeToday: () => request<ChallengeState>("/challenge/today"),
+  daily: () => request<DailyState>("/challenge/today"),
 
-  challengeGuess: (guess: string) =>
-    request<ChallengeState>("/challenge/guess", {
+  guess: (number: number, guess: string) =>
+    request<DailyState>("/challenge/guess", {
       method: "POST",
-      body: JSON.stringify({ guess }),
+      body: JSON.stringify({ number, guess }),
     }),
 };

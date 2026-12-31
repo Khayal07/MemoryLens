@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import NotFoundError, UnauthorizedError, ValidationError
+from app.core.security import token_matches
 from app.domain.categories import CATEGORY_KEYS
 from app.infra.db import get_db
 from app.ingest.runner import ingest_category
@@ -21,7 +22,7 @@ def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
     if not expected:
         # Fail closed: without a configured token the admin surface does not exist.
         raise NotFoundError("Not found.")
-    if x_admin_token != expected:
+    if not token_matches(x_admin_token, expected):
         raise UnauthorizedError("Invalid or missing admin token.")
 
 

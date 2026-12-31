@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INSECURE_JWT_DEFAULT = "change-me-in-production"
@@ -9,14 +9,16 @@ _INSECURE_JWT_DEFAULT = "change-me-in-production"
 class Settings(BaseSettings):
     """Application settings, loaded from environment / .env. Never hardcode secrets."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Errors about a wrong value must not show the value, it can be a secret.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    env: str = "development"
+    # Anything but "development" is treated as production, including a missing value.
+    env: str = "production"
     cors_origins: str = "http://localhost:5173"
 
     # OpenAI (primary LLM reasoning)
     openai_api_key: str = ""
-    openai_model: str = "gpt-4.1-nano"
+    openai_model: str = "gpt-6-luna"
     openai_base_url: str = "https://api.openai.com/v1"
 
     # OpenRouter (fallback LLM reasoning)
@@ -36,7 +38,8 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql+psycopg://memorylens:memorylens@localhost:5432/memorylens"
 
-    # Redis
+    # Redis, rediss:// for an encrypted connection. Blank: no Redis. The app then keeps no
+    # answers and counts its limits in the database.
     redis_url: str = "redis://localhost:6379/0"
 
     # Auth
@@ -44,10 +47,16 @@ class Settings(BaseSettings):
     jwt_access_ttl_min: int = 15
     jwt_refresh_ttl_days: int = 7
 
-    # Abuse / cost controls on the paid LLM search. `search_rate_per_min` paces
-    # bursts; `search_daily_quota` is a hard per-user ceiling (see core/rate_limit).
+    # Limits on the paid search: per user and minute, per user and day, per day in total.
     search_rate_per_min: int = 10
     search_daily_quota: int = 50
+    search_daily_total: int = 1000
+    # Header in which our own reverse proxy sends the client address, e.g. "x-real-ip".
+    # Blank means the socket peer. Set it only if the proxy overwrites that header.
+    client_ip_header: str = ""
+    # Shared with frontend/middleware.ts, which sends the visitor's address along with it.
+    # Needed if the website and the API are separate projects.
+    origin_secret: str = ""
     # Shared secret guarding /metrics in production (sent as X-Metrics-Token). Blank
     # in development leaves the endpoint open for local Prometheus scraping.
     metrics_token: str = ""
@@ -55,9 +64,8 @@ class Settings(BaseSettings):
     # admin surface entirely (fail closed) — it must be set to seed a prod catalog.
     admin_token: str = ""
 
-    # Local AI models
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
-    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    # Folder with the two local models, filled by scripts/fetch_models.py
+    model_dir: str = "models"
 
     # Retrieval tuning
     rrf_vector_weight: float = 1.0
@@ -68,28 +76,19 @@ class Settings(BaseSettings):
     # non-English memory is translated to English for retrieval while the LLM keeps
     # the original text and answers in the user's language.
     translate_enabled: bool = True
-    # Free-form fallback: when the best grounded match scores below this (0..100),
-    # let the LLM name the real item from its own knowledge.
+    # The title the model names from its own knowledge is used if no catalog match reaches
+    # floor + margin (0..100).
     freeform_enabled: bool = True
     freeform_confidence_floor: float = 65.0
-    # Grey zone above the floor: a grounded match here isn't strong, so we still ask the
-    # LLM for its world-knowledge answer and override the catalog pick only when it names
-    # a *different* title (the grounded match was likely wrong). Same title → keep the
-    # grounded row so its poster/source survive.
     freeform_grey_margin: float = 8.0
-    # Akinator mode: when the best grounded match is below this (0..100), attach ONE
-    # LLM-written clarifying question to the response; the frontend folds the user's
-    # answer back into a refined re-search.
+    # Below this confidence (0..100) the response carries one question to the user.
     clarify_enabled: bool = True
     clarify_floor: float = 65.0
-    # Songs-only lyric-aware expansion: the songs catalog has no lyrics, so a lyric
-    # memory can't match. One extra LLM call names the likely song (title+artist) and
-    # feeds both retrieval legs. Kill-switch: SONG_GUESS_ENABLED=false.
+    # The catalog has no lyrics, so the model names the likely song first and the search
+    # looks for that too. One more call per song search.
     song_guess_enabled: bool = True
-    # Songs identification (song-guess + free-form hero) uses a stronger model than the
-    # default, since a small model maps lyrics to the wrong song; the rest of the
-    # pipeline stays on the fast/cheap default. Blank ⇒ use the default model.
-    song_identify_model: str = "gpt-4o-mini"
+    # Another model for recognising songs. Blank: the same as everywhere else.
+    song_identify_model: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -98,6 +97,18 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env.lower() != "development"
+
+    @field_validator("redis_url", "origin_secret")
+    @classmethod
+    def _without_spaces(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("redis_url")
+    @classmethod
+    def _is_a_redis_address(cls, value: str) -> str:
+        if value and not value.startswith(("redis://", "rediss://")):
+            raise ValueError("REDIS_URL must start with redis:// or rediss://, or be blank.")
+        return value
 
     @model_validator(mode="after")
     def _require_strong_secret_in_prod(self) -> "Settings":

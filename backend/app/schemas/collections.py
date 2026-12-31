@@ -4,27 +4,20 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import RowId, SafeText
+from app.schemas.items import ItemOut
 
-class CollectionCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
 
-
-class CollectionRename(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
+class CollectionName(BaseModel):
+    name: SafeText = Field(min_length=1, max_length=80, pattern=r"\S")
 
 
 class AddItemRequest(BaseModel):
-    item_id: int
+    item_id: RowId
 
 
-class SavedItem(BaseModel):
-    item_id: int
-    title: str
-    description: str = ""
-    image_url: str | None = None
-    source_url: str | None = None
+class SavedItem(ItemOut):
     category: str
-    metadata: dict = Field(default_factory=dict)
 
 
 class CollectionOut(BaseModel):

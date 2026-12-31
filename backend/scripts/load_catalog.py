@@ -8,7 +8,7 @@ Running it again writes only what has changed, and it never deletes anything."""
 
 import os
 import warnings
-from collections import Counter
+from contextlib import suppress
 from getpass import GetPassWarning, getpass
 from pathlib import Path
 
@@ -58,10 +58,10 @@ def read_catalog(source: Connection) -> list[dict]:
     return [dict(row) for row in rows.mappings()]
 
 
-def write_catalog(target: Connection, rows: list[dict]) -> Counter:
+def write_catalog(target: Connection, rows: list[dict]) -> dict[str, int]:
     """Returns how many entries are new, changed and the same."""
     category_ids = dict(target.execute(select(CATEGORIES.c.key, CATEGORIES.c.id)).all())
-    written = Counter()
+    new, changed = set(), set()
     for part in _parts(rows):
         entries = [
             {
@@ -71,7 +71,9 @@ def write_catalog(target: Connection, rows: list[dict]) -> Counter:
             }
             for row in part
         ]
-        written += _upsert(target, ITEMS, entries, ["category_id", "external_id"], COPIED)
+        keys = ["category_id", "external_id"]
+        for item_id, is_new in _upsert(target, ITEMS, entries, keys, COPIED, ITEMS.c.id):
+            (new if is_new else changed).add(item_id)
 
     item_ids = {
         (category_id, external_id): item_id
@@ -88,20 +90,27 @@ def write_catalog(target: Connection, rows: list[dict]) -> Counter:
             }
             for row in part
         ]
-        _upsert(target, VECTORS, vectors, ["item_id"], ("embedding", "search_tsv"))
-    written["same"] = len(rows) - written["new"] - written["changed"]
-    return written
+        fields = ("embedding", "search_tsv")
+        written = _upsert(target, VECTORS, vectors, ["item_id"], fields, VECTORS.c.item_id)
+        changed.update(item_id for item_id, _ in written)
+    changed -= new
+    return {
+        "new": len(new),
+        "changed": len(changed),
+        "same": len(rows) - len(new) - len(changed),
+    }
 
 
-def _upsert(target: Connection, table, values: list[dict], keys, columns) -> Counter:
+def _upsert(target: Connection, table, values: list[dict], keys, columns, item_id):
+    """Returns the id of each row it wrote, and whether the row is new."""
     statement = insert(table).values(values)
     fresh = {name: statement.excluded[name] for name in columns}
     statement = statement.on_conflict_do_update(
         index_elements=keys,
         set_=fresh,
         where=or_(*(table.c[name].is_distinct_from(value) for name, value in fresh.items())),
-    ).returning(literal_column("xmax = 0"))  # true for a new row
-    return Counter("new" if new else "changed" for new in target.execute(statement).scalars())
+    ).returning(item_id, literal_column("xmax = 0"))
+    return target.execute(statement).all()
 
 
 def _parts(rows: list[dict]):
@@ -153,10 +162,10 @@ def load(address: str) -> None:
     print("Copying. This can take a minute.")
     with engine.begin() as target:  # all or nothing
         written = write_catalog(target, rows)
-    with engine.connect() as target:
-        after = _megabytes(target, used)
     print(f"Done: {written['new']} new, {written['changed']} changed, {written['same']} the same.")
-    print(f"The database uses {after:.0f} MB. Neon's free plan has {FREE_STORAGE_MB} MB.")
+    with suppress(OperationalError), engine.connect() as target:  # the copy is already saved
+        after = _megabytes(target, used)
+        print(f"The database uses {after:.0f} MB. Neon's free plan has {FREE_STORAGE_MB} MB.")
 
 
 def main() -> None:
@@ -168,6 +177,8 @@ def main() -> None:
         load(address)
     except Stop as reason:
         raise SystemExit(f"Stopped. {reason}") from None
+    except KeyboardInterrupt:
+        raise SystemExit("Stopped. Run it again to finish.") from None
     except Exception as exc:
         # The text of an error can contain the address, so only its kind is shown.
         cause = getattr(exc, "orig", None) or exc

@@ -33,7 +33,7 @@ def _first_try(dialect, _record, args, kwargs):
         return dialect.connect(*args, **kwargs)
     except psycopg.OperationalError:
         log.warning("db.connecting_again")
-        time.sleep(0.5)
+    time.sleep(0.5)
 
 
 # Small, because on Vercel every running copy of the app has its own pool. Searches give their

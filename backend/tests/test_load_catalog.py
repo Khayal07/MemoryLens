@@ -44,3 +44,17 @@ def test_says_when_the_local_database_is_off(monkeypatch):
 )
 def test_tables_are_changed_over_the_direct_connection(shown, used):
     assert load_catalog.direct(f" postgresql://u:p@{shown}/db?sslmode=require\n").host == used
+
+
+def test_stopping_by_hand_does_not_show_the_address(monkeypatch):
+    def interrupted(_):
+        try:
+            raise RuntimeError("hunter2")
+        except RuntimeError:
+            raise KeyboardInterrupt from None
+
+    monkeypatch.setenv("TARGET_DATABASE_URL", "postgresql://owner:hunter2@host/db")
+    monkeypatch.setattr(load_catalog, "load", interrupted)
+    with pytest.raises(SystemExit, match="Stopped") as stop:
+        load_catalog.main()
+    assert stop.value.__suppress_context__

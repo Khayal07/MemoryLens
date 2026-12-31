@@ -4,6 +4,7 @@ Tries providers in order (OpenAI primary, OpenRouter fallback), so if OpenAI
 credit runs out or errors, search keeps working on the free model. Embeddings and
 reranking are local and don't come through here."""
 
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -16,7 +17,10 @@ log = structlog.get_logger()
 
 # Room for a dozen explained matches in Azerbaijani, and a ceiling on what a call can cost.
 MAX_OUTPUT_TOKENS = 2000
-TIMEOUT_SECONDS = 30.0
+TIMEOUT_SECONDS = 20.0
+# A provider that didn't answer in time is skipped for this long. One search makes up to four
+# calls after each other, and waiting every time would take longer than the host allows.
+SKIP_SECONDS = 60.0
 
 
 class LLMError(RuntimeError):
@@ -34,6 +38,7 @@ class _Provider:
 class LLMClient:
     def __init__(self, providers: list[_Provider] | None = None) -> None:
         self._providers = providers if providers is not None else self._build_providers()
+        self._skip_until: dict[str, float] = {}
 
     @staticmethod
     def _build_providers() -> list[_Provider]:
@@ -80,9 +85,14 @@ class LLMClient:
 
         last_error: Exception | None = None
         for provider in self._providers:
+            if time.monotonic() < self._skip_until.get(provider.name, 0.0):
+                last_error = last_error or LLMError(f"{provider.name} didn't answer in time before")
+                continue
             try:
                 return self._call(provider, system, user, temperature, json_object, model)
             except LLMError as exc:
+                if isinstance(exc.__cause__, httpx.TimeoutException):
+                    self._skip_until[provider.name] = time.monotonic() + SKIP_SECONDS
                 last_error = exc
                 log.warning("llm.provider_failed", provider=provider.name, error=str(exc))
         raise LLMError(f"All LLM providers failed: {last_error}")

@@ -105,3 +105,23 @@ def test_tokens_are_counted_also_when_the_provider_omits_them(respond, usage, ex
     respond(_answer(usage=usage))
     LLMClient([OPENAI]).complete_text("s", "u")
     assert tuple(a - b for a, b in zip(counted(), before, strict=True)) == expected
+
+
+def test_a_provider_that_hangs_is_not_waited_for_again(respond):
+    sent = respond(httpx.ReadTimeout("slow"), _answer("one"), _answer("two"))
+    client = LLMClient([OPENAI, BACKUP])
+    assert [client.complete_text("s", "u") for _ in range(2)] == ["one", "two"]
+    assert [s["url"].split("/")[2] for s in sent] == [
+        "openai.example",
+        "openrouter.example",
+        "openrouter.example",
+    ]
+
+
+def test_if_all_hang_the_next_call_fails_at_once(respond):
+    sent = respond(httpx.ReadTimeout("slow"), httpx.ConnectTimeout("slow"))
+    client = LLMClient([OPENAI, BACKUP])
+    for _ in range(3):
+        with pytest.raises(LLMError):
+            client.complete_text("s", "u")
+    assert len(sent) == 2

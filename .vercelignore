@@ -1,0 +1,4 @@
+# The Vercel command uploads everything that is not listed here, and it does not read .gitignore.
+.env
+.env.*
+!.env.example

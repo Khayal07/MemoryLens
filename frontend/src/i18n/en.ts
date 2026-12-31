@@ -22,6 +22,8 @@ export const en = {
   "footer.sources": "Titles and images come from",
   "footer.and": "and",
   "footer.tmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "footer.rights": "All rights reserved.",
+  "footer.portfolio": "Portfolio",
 
   category: "Category",
   "category.movies": "Movies",

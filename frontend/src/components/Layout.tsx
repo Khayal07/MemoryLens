@@ -33,6 +33,9 @@ const SOURCES = [
   ["RAWG", "https://rawg.io"],
 ] as const;
 
+const REPOSITORY = "https://github.com/Khayal07/Misremember";
+const PORTFOLIO = "https://www.khayaliszade.com";
+
 export default function Layout() {
   const { t } = useI18n();
   const auth = useAuth();
@@ -145,6 +148,12 @@ function Footer() {
           </span>
         ))}
         . {t("footer.tmdb")}
+      </p>
+      <p>
+        © 2026 Khayal Ismayilzada. {t("footer.rights")}{" "}
+        <a className="link" href={REPOSITORY} target="_blank" rel="noopener">GitHub</a>
+        {" · "}
+        <a className="link" href={PORTFOLIO} target="_blank" rel="noopener">{t("footer.portfolio")}</a>
       </p>
     </footer>
   );

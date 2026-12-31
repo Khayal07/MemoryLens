@@ -23,6 +23,8 @@ export const az: Record<Key, string> = {
   "footer.sources": "Adların və şəkillərin mənbəyi:",
   "footer.and": "və",
   "footer.tmdb": "Bu məhsul TMDB API-dən istifadə edir, lakin TMDB tərəfindən təsdiqlənməyib.",
+  "footer.rights": "Bütün hüquqlar qorunur.",
+  "footer.portfolio": "Portfolio",
 
   category: "Kateqoriya",
   "category.movies": "Filmlər",

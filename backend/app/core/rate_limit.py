@@ -1,23 +1,28 @@
-"""Request limits, counted in Redis. While Redis is down the counts move to process
-memory: a Redis outage must not switch off login limits or the cap on paid searches."""
+"""Request limits, counted in Redis. While Redis is down they are counted in the database: an
+outage must not switch off login limits or the cap on paid searches. Memory would not do,
+because on Vercel several copies of the app run side by side."""
 
-import time
 from datetime import UTC, datetime, timedelta
-from threading import Lock
 
 import redis
 import structlog
 from fastapi import Request
+from sqlalchemy import case, delete, func
+from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
 from app.core.errors import DailyLimitError, RateLimitedError
+from app.infra.db import make_engine
+from app.infra.models import RateLimit
 from app.infra.redis import get_redis, note_redis_failure, redis_unavailable
 
 log = structlog.get_logger()
 
-_LOCAL_KEYS_MAX = 10_000
-_local_counts: dict[str, tuple[int, float]] = {}
-_local_lock = Lock()
+# Its own connections: most requests hold one from the main pool while they are counted. With
+# one pool for both, parallel requests could take all of them and wait for each other.
+_counters = make_engine(
+    get_settings().database_url, pool_size=1, max_overflow=1, pool_recycle=240, pool_pre_ping=True
+)
 
 
 def hit(
@@ -62,20 +67,29 @@ def _count(key: str, window_seconds: int) -> int:
         except redis.RedisError as exc:
             note_redis_failure()
             log.warning("rate_limit.redis_unavailable", error=type(exc).__name__)
-    return _count_locally(key, window_seconds)
+    return _count_in_database(key, window_seconds)
 
 
-def _count_locally(key: str, window_seconds: int) -> int:
-    now = time.monotonic()
-    with _local_lock:
-        if len(_local_counts) >= _LOCAL_KEYS_MAX:
-            for old in [k for k, (_, expires) in _local_counts.items() if expires <= now]:
-                del _local_counts[old]
-        count, expires = _local_counts.get(key, (0, 0.0))
-        if expires <= now:
-            count, expires = 0, now + window_seconds
-        _local_counts[key] = (count + 1, expires)
-        return count + 1
+def _count_in_database(key: str, window_seconds: int) -> int:
+    ends = func.now() + timedelta(seconds=window_seconds)
+    over = RateLimit.expires_at <= func.now()
+    count = (
+        insert(RateLimit)
+        .values(key=key, count=1, expires_at=ends)
+        .on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "count": case((over, 1), else_=RateLimit.count + 1),
+                "expires_at": case((over, ends), else_=RateLimit.expires_at),
+            },
+        )
+        .returning(RateLimit.count)
+    )
+    with _counters.begin() as connection:
+        used = connection.execute(count).scalar_one()
+        if used == 1:
+            connection.execute(delete(RateLimit).where(over))
+    return used
 
 
 def client_ip(request: Request) -> str:

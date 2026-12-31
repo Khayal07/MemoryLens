@@ -9,15 +9,13 @@ os.environ["DATABASE_URL"] = os.environ.get(
 
 import pytest
 
-from app.core import rate_limit
 from app.infra import redis as redis_mod
 
 
 @pytest.fixture(autouse=True)
 def _reset_limits():
-    """The Redis circuit breaker and the in-process counters are global."""
+    """The Redis circuit breaker is global."""
     redis_mod._down_until = 0.0
-    rate_limit._local_counts.clear()
 
 
 @pytest.fixture

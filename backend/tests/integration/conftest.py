@@ -35,7 +35,7 @@ def db(_schema):
 
     with SessionLocal() as session:
         session.execute(text("truncate users, items restart identity cascade"))
-        session.execute(text("truncate searches restart identity cascade"))
+        session.execute(text("truncate searches, rate_limits restart identity cascade"))
         session.commit()
         yield session
 

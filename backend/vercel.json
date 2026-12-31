@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "vercel": false
+    }
+  },
+  "framework": "fastapi",
+  "regions": ["fra1"],
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{tests/**,eval/**,scripts/**,migrations/**,alembic.ini,build/**,*.egg-info/**,Dockerfile,.dockerignore}"
+    }
+  }
+}

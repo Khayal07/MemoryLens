@@ -35,6 +35,9 @@ Thumbs.db
 models/
 data/raw/
 
+# Vercel command line tool
+.vercel/
+
 # Local verification artifacts
 .playwright-mcp/
 *.png

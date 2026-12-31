@@ -16,7 +16,7 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 RUN pip install --no-cache-dir --upgrade pip \
- && pip install --no-cache-dir ".[ai]"
+ && pip install --no-cache-dir ".[server]"
 
 COPY . .
 

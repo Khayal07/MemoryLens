@@ -19,6 +19,7 @@ similar items and health.
 | 429 | `rate_limited` | too many requests: wait a minute, 15 minutes for logins to one account, an hour for sign-ups |
 | 429 | `daily_limit` | no searches left today |
 | 500 | `internal_error` | details are only in the log, under the `X-Request-ID` of the reply |
+| 503 | `unavailable` | the database didn't answer, also not at the second try |
 
 ## Accounts
 

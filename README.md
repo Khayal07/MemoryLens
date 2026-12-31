@@ -146,6 +146,8 @@ front of it, and tell `frontend/nginx.conf` about that proxy, as
 Website and API are two Vercel projects from this repository. Postgres is at Neon and Redis at
 Upstash. All of them have a free plan that is enough for a small site.
 
+First fork this repository, because step 4 changes a file in it.
+
 1. Create a Neon database and an Upstash Redis in Frankfurt, where `backend/vercel.json` puts the
    API.
 2. Copy your local catalog into Neon with `docker compose exec api python -m scripts.load_catalog`.
@@ -161,11 +163,15 @@ Upstash. All of them have a free plan that is enough for a small site.
    | `CLIENT_IP_HEADER` | `x-real-ip` |
    | `ORIGIN_SECRET` | another `openssl rand -hex 32` |
    | `OPENAI_API_KEY` | with a monthly limit set at OpenAI |
+   | `TMDB_API_KEY`, `RAWG_API_KEY`, `OMDB_API_KEY` | optional, images for titles outside the catalog |
    | `VERCEL_SUPPORT_LARGE_FUNCTIONS` | `0` |
 
-4. Put the address of that project into `frontend/vercel.json`, in place of
-   `put-the-api-address-here.invalid`.
+4. Put the production domain of that project into `frontend/vercel.json`, in place of
+   `put-the-api-address-here.invalid`. The address of a single deployment asks for a login. Commit
+   and push.
 5. Create a second project with the root directory `frontend` and the same `ORIGIN_SECRET`.
+6. Open `/api/v1/health` on the website. `your_address` must be your own address. If it isn't, the
+   two secrets differ, and all visitors would share the limits for sign-ups and logins.
 
 The API with its models takes 355 of the 500 MiB that Vercel allows. After a quiet time the first
 request waits until the packages are installed and the models are loaded. The page says so.

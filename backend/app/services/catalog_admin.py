@@ -1,5 +1,5 @@
 """Admin catalog operations — diagnose and seed the catalog in an environment
-without shell access (e.g. Railway). Guarded by X-Admin-Token in the API layer."""
+without shell access. Guarded by X-Admin-Token in the API layer."""
 
 import structlog
 from sqlalchemy import func, select

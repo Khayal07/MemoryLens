@@ -90,6 +90,10 @@ with their user.
   `clues` (JSONB). The model writes them once a day for everyone.
 - `challenge_attempts`: one row per player and day with `guesses_used` and `solved`.
 
+### `rate_limits`
+Request counters, only used without Redis: `key`, `count` and `expires_at`. Rows whose time is over
+are deleted when another counter starts.
+
 ## Relationships
 
 ```
@@ -109,5 +113,7 @@ items 1─1 item_embeddings
 | `0003_feedback` | result_feedback |
 | `0004_share` | searches.share_token, searches.response_json |
 | `0005_challenge` | daily_challenges, challenge_attempts |
+| `0006_rate_limits` | rate_limits |
 
-Both compose files run `alembic upgrade head` before the API starts. The image alone doesn't.
+Both compose files run `alembic upgrade head` before the API starts. The image alone doesn't, and
+neither does Vercel. There `scripts.load_catalog` does it.

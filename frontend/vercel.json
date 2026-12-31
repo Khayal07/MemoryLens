@@ -23,7 +23,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://put-the-api-address-here.invalid/api/:path*"
+      "destination": "https://misremember-api.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",

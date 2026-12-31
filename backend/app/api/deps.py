@@ -1,6 +1,9 @@
-"""Shared API dependencies: the current user and request limits."""
+"""Shared API dependencies: the current user, request limits and the queue."""
+
+from collections.abc import AsyncGenerator
 
 import jwt
+from anyio import CapacityLimiter
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -12,6 +15,17 @@ from app.infra.db import get_db
 from app.infra.models import User
 
 _bearer = HTTPBearer(auto_error=False)
+# As many as there are worker threads for endpoints, which is anyio's default.
+_places = CapacityLimiter(40)
+
+
+async def wait_for_a_place() -> AsyncGenerator[None, None]:
+    """Lets in as many requests at once as there are threads, the others wait here. A request
+    keeps its database connection between its steps, and each step needs a thread. With more
+    requests than threads, all threads could wait for a connection while the requests that
+    have one wait for a thread. Runs after the body has arrived, so a slow sender takes no place."""
+    async with _places:
+        yield
 
 
 def user_from_token(db: Session, token: str, token_type: str) -> User:

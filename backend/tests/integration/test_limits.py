@@ -69,3 +69,11 @@ def test_the_app_works_without_a_redis(client, monkeypatch):
     assert client.get("/api/v1/readyz").json()["checks"] == {"db": "ok", "redis": "off"}
     login = {"email": "nobody@example.com", "password": "long-enough-1"}
     assert client.post("/api/v1/auth/login", json=login).status_code == 401
+
+
+def test_many_requests_at_once_wait_their_turn(client, sign_up):
+    """There are 40 threads and 6 connections. Without a queue some of them fail."""
+    me = sign_up("a@example.com")
+    with ThreadPoolExecutor(100) as pool:
+        replies = pool.map(lambda _: client.get("/api/v1/searches", headers=me), range(100))
+        assert {reply.status_code for reply in replies} == {200}

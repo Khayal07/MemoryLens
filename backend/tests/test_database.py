@@ -12,6 +12,7 @@ from app.main import app
 @pytest.fixture
 def no_database(monkeypatch):
     """Every connection fails. Returns the list of tries."""
+    db.engine.dispose()  # connections left open by other tests
     tries = []
 
     def connect(_self, *_args, **_kwargs):

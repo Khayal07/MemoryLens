@@ -83,6 +83,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
+            # The answers belong to one user. No proxy on the way may keep them.
+            "Cache-Control": "no-store",
         }
         if production:
             self.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"

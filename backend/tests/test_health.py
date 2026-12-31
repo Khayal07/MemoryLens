@@ -46,6 +46,7 @@ def test_headers() -> None:
     for headers in (dev, prod):
         assert headers["X-Content-Type-Options"] == "nosniff"
         assert headers["X-Frame-Options"] == "DENY"
+        assert headers["Cache-Control"] == "no-store"
     assert "default-src 'none'" in prod["Content-Security-Policy"]
     assert "Strict-Transport-Security" in prod
     # /docs loads from a CDN and local HTTP has no TLS.

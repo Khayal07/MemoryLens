@@ -27,7 +27,7 @@ async def health(request: Request) -> dict[str, str]:
 @router.get("/readyz")
 def readyz() -> JSONResponse:
     checks = {"db": _check_db(), "redis": _check_redis()}
-    ok = all(v == "ok" for v in checks.values())
+    ok = "down" not in checks.values()
     return JSONResponse(
         status_code=200 if ok else 503,
         content={"status": "ready" if ok else "degraded", "checks": checks},
@@ -56,6 +56,8 @@ def _check_db() -> str:
 
 
 def _check_redis() -> str:
+    if not get_settings().redis_url:
+        return "off"
     try:
         get_redis().ping()
         return "ok"

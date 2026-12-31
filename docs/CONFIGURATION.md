@@ -34,7 +34,7 @@ Books and song covers need no key.
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `memorylens` | For the Postgres container. Change them in production. |
 | `DATABASE_URL` | the same on `localhost:5432` | `.env.example` has the address inside Docker. `postgresql://` works as well. With a connection pooler, use its address here. |
-| `REDIS_URL` | `redis://localhost:6379/0` | With a password: `redis://:<password>@redis:6379/0`. `rediss://` uses TLS and checks the certificate. |
+| `REDIS_URL` | `redis://localhost:6379/0` | With a password: `redis://:<password>@redis:6379/0`. `rediss://` uses TLS and checks the certificate. Blank: no Redis, limits are counted in Postgres. |
 | `REDIS_PASSWORD` | none | For the Redis container, production only. |
 | `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` | `5432`, `6379` | Ports on your machine, development only. |
 

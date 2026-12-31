@@ -31,3 +31,14 @@ def test_prod_accepts_strong_secret():
     s = Settings(env="production", jwt_secret="a" * 64)
     assert s.is_production is True
     assert s.jwt_secret == "a" * 64
+
+
+@pytest.mark.parametrize("address", ["", "  ", "redis://localhost:6379/0", " rediss://u:p@host:1\n"])
+def test_redis_addresses(address):
+    assert Settings(env="development", redis_url=address).redis_url == address.strip()
+
+
+def test_another_kind_of_redis_address_is_refused_without_showing_it():
+    with pytest.raises(ValueError, match="must start with redis://") as error:
+        Settings(env="development", redis_url="https://secret-host.example")
+    assert "secret-host" not in str(error.value)

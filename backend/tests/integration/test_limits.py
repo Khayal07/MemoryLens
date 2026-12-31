@@ -8,8 +8,10 @@ import redis
 from sqlalchemy import select, text
 
 from app.core import rate_limit
+from app.core.config import get_settings
 from app.core.errors import RateLimitedError
 from app.infra.models import RateLimit
+from app.infra.redis import redis_unavailable
 
 
 def test_still_limits_when_redis_is_down(db, monkeypatch):
@@ -58,3 +60,12 @@ def test_cleaning_up_waits_for_nobody(db, no_redis):
         finally:
             db.rollback()
     assert set(db.scalars(select(RateLimit.key))) == {"mine", "other"}
+
+
+def test_the_app_works_without_a_redis(client, monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setattr(get_settings(), "redis_url", "")
+    assert redis_unavailable()
+    assert client.get("/api/v1/readyz").json()["checks"] == {"db": "ok", "redis": "off"}
+    login = {"email": "nobody@example.com", "password": "long-enough-1"}
+    assert client.post("/api/v1/auth/login", json=login).status_code == 401

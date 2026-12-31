@@ -38,9 +38,9 @@ def get_redis() -> redis.Redis:
 
 
 def redis_unavailable() -> bool:
-    """True while Redis is in a failure cooldown — callers should skip it and fail
-    open rather than pay another slow connect/DNS timeout on every operation."""
-    return time.monotonic() < _down_until
+    """True without a Redis, and while it is in a failure cooldown — callers should skip it
+    rather than pay another slow connect/DNS timeout on every operation."""
+    return not get_settings().redis_url or time.monotonic() < _down_until
 
 
 def note_redis_failure() -> None:

@@ -20,7 +20,7 @@ def test_health() -> None:
     assert resp.json() == {"status": "ok", "your_address": "testclient"}
 
 
-@pytest.mark.parametrize(("redis_state", "expected"), [("ok", 200), ("down", 503)])
+@pytest.mark.parametrize(("redis_state", "expected"), [("ok", 200), ("off", 200), ("down", 503)])
 def test_readyz_follows_its_checks(monkeypatch, redis_state, expected) -> None:
     monkeypatch.setattr(health, "_check_db", lambda: "ok")
     monkeypatch.setattr(health, "_check_redis", lambda: redis_state)

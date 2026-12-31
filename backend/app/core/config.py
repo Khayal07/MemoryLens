@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INSECURE_JWT_DEFAULT = "change-me-in-production"
@@ -9,7 +9,8 @@ _INSECURE_JWT_DEFAULT = "change-me-in-production"
 class Settings(BaseSettings):
     """Application settings, loaded from environment / .env. Never hardcode secrets."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Errors about a wrong value must not show the value, it can be a secret.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Anything but "development" is treated as production, including a missing value.
     env: str = "production"
@@ -37,7 +38,8 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql+psycopg://memorylens:memorylens@localhost:5432/memorylens"
 
-    # Redis, rediss:// for an encrypted connection. The app works without it, but slower.
+    # Redis, rediss:// for an encrypted connection. Blank: no Redis. The app then keeps no
+    # answers and counts its limits in the database.
     redis_url: str = "redis://localhost:6379/0"
 
     # Auth
@@ -95,6 +97,18 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env.lower() != "development"
+
+    @field_validator("redis_url", "origin_secret")
+    @classmethod
+    def _without_spaces(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("redis_url")
+    @classmethod
+    def _is_a_redis_address(cls, value: str) -> str:
+        if value and not value.startswith(("redis://", "rediss://")):
+            raise ValueError("REDIS_URL must start with redis:// or rediss://, or be blank.")
+        return value
 
     @model_validator(mode="after")
     def _require_strong_secret_in_prod(self) -> "Settings":

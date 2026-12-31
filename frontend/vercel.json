@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "improve": false,
-      "onnx": false
+      "onnx": false,
+      "vercel": false
     }
   },
   "headers": [

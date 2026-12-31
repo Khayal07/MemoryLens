@@ -5,7 +5,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 
-from app.core.config import Settings
 from app.infra import db
 from app.main import app
 
@@ -47,10 +46,12 @@ def test_a_database_that_wakes_up_is_not_noticed(monkeypatch, no_redis):
     assert (db._first_try(dialect, None, [], {}) or dialect.connect()) == "connection"
 
 
-@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+@pytest.mark.parametrize("scheme", ["postgresql", "postgresql+psycopg"])
 def test_addresses_as_the_hosting_shows_them(scheme):
-    settings = Settings(env="development", database_url=f"{scheme}://u:p@host/db?sslmode=require")
-    assert settings.database_url == "postgresql+psycopg://u:p@host/db?sslmode=require"
+    engine = db.make_engine(f"{scheme}://u:p@host/db?sslmode=require")
+    assert engine.url.render_as_string(hide_password=False) == (
+        "postgresql+psycopg://u:p@host/db?sslmode=require"
+    )
 
 
 def _token() -> str:

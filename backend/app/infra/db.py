@@ -5,7 +5,7 @@ from collections.abc import Generator
 
 import psycopg
 import structlog
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import URL, Engine, create_engine, event, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -13,9 +13,10 @@ from app.core.config import get_settings
 log = structlog.get_logger()
 
 
-def make_engine(url: str, **options) -> Engine:
+def make_engine(address: str | URL, **options) -> Engine:
     engine = create_engine(
-        url,
+        # Hosted databases show their address without the driver.
+        make_url(address).set(drivername="postgresql+psycopg"),
         # A connection pooler can hand every transaction to another server connection, and
         # statements prepared on one don't exist on the next.
         connect_args={"connect_timeout": 5, "prepare_threshold": None},

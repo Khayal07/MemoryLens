@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator, model_validator
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INSECURE_JWT_DEFAULT = "change-me-in-production"
@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # OMDb: poster fallback when TMDb has none (movies/tv). Blank → placeholder only.
     omdb_api_key: str = ""
 
-    # Database. The usual postgresql:// form works too.
+    # Database
     database_url: str = "postgresql+psycopg://memorylens:memorylens@localhost:5432/memorylens"
 
     # Redis, rediss:// for an encrypted connection. The app works without it, but slower.
@@ -95,12 +95,6 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env.lower() != "development"
-
-    @field_validator("database_url")
-    @classmethod
-    def _name_the_driver(cls, url: str) -> str:
-        scheme, rest = url.split("://", 1)
-        return f"postgresql+psycopg://{rest}" if scheme in ("postgres", "postgresql") else url
 
     @model_validator(mode="after")
     def _require_strong_secret_in_prod(self) -> "Settings":

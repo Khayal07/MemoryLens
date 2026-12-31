@@ -41,6 +41,7 @@ data/raw/
 # Local verification artifacts
 .playwright-mcp/
 *.png
+!frontend/public/*.png
 
 # Personal notes (never pushed)
 DEMO-DAY.md

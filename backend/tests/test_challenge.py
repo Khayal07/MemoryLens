@@ -87,7 +87,7 @@ def test_clue_topup_is_positional():
         def complete_json(self, system, user):
             return '{"clues": ["cryptic one", "concrete two", "contains blair so dropped"]}'
 
-    clues = _clues_for(_item(), llm=TwoClueLLM())
+    clues = _clues_for(_item(), "Movies", llm=TwoClueLLM())
     assert clues[:2] == ["cryptic one", "concrete two"]
     assert "came out" not in clues[2] and "The name has" not in clues[2]
     assert not _leaks_title(clues[2], "The Blair Witch Project")

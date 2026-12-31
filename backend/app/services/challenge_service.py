@@ -141,7 +141,9 @@ def _get_or_create_today(db: Session) -> DailyChallenge:
     db.commit()
     ch = db.execute(stored).scalar_one()
     if created is not None:
-        ch.clues = _clues_for(item)
+        category = item.category.display_name
+        db.commit()  # the model takes seconds, so the connection goes back first
+        ch.clues = _clues_for(item, category)
         db.commit()
     return ch
 
@@ -173,10 +175,9 @@ def _pick_item(db: Session, day: date) -> Item:
 # --- clue generation ----------------------------------------------------------
 
 
-def _clues_for(item: Item, llm=None) -> list[str]:
+def _clues_for(item: Item, category: str, llm=None) -> list[str]:
     """Three stored clues: LLM-written when possible, with any clue that leaks the
     title dropped, topped up from a deterministic masked-description fallback."""
-    category = item.category
     clues: list[str] = []
     if llm is None:
         from app.ai.llm import LLMClient
@@ -184,10 +185,8 @@ def _clues_for(item: Item, llm=None) -> list[str]:
         llm = LLMClient()
     try:
         raw = llm.complete_json(
-            challenge_prompt.SYSTEM_PROMPT.format(category=category.display_name),
-            challenge_prompt.build_user_prompt(
-                category.display_name, item.title, item.description
-            ),
+            challenge_prompt.SYSTEM_PROMPT.format(category=category),
+            challenge_prompt.build_user_prompt(category, item.title, item.description),
         )
         written = parse_reply(raw, Clues).clues[:3]
         clues = [c for c in written if c and not _leaks_title(c, item.title)]

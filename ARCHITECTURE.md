@@ -41,7 +41,8 @@ before step 2. If the model doesn't answer, the search returns the local ranking
 - **The database connection is given back while the model is thinking.** Calls take seconds,
   and a few slow searches would otherwise use up the pool.
 - **The local models are part of the image**, in pinned versions with checksums. Nothing is
-  downloaded when the app starts, and the vectors keep fitting the ones in the database.
+  downloaded when the app starts, and the vectors keep fitting the ones in the database. The usage
+  reports that ONNX Runtime sends to Microsoft by default are switched off.
 - **Limits survive a Redis failure.** Counters move to Postgres, because an outage must not open
   the paid search or the login.
 - **Nothing is kept in the process that another copy would need**, and no work is left for after

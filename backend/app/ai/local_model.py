@@ -31,6 +31,8 @@ class LocalModel:
     """Safe to share between threads."""
 
     def __init__(self, name: str) -> None:
+        # ONNX Runtime reports its use to Microsoft unless this is set before it is imported.
+        os.environ["ORT_DISABLE_TELEMETRY"] = "1"
         # Imported here, so that the app and the tests start without them.
         import onnxruntime
         from tokenizers import Tokenizer

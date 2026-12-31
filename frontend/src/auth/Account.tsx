@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { useErrorText } from "../components/Notice";
+import { useErrorText, WakingUp } from "../components/Notice";
 import { useI18n } from "../i18n/LanguageContext";
 import { api } from "../lib/api";
 import { useTitle } from "../lib/hooks";
@@ -75,6 +75,7 @@ export default function Account({ mode }: { mode: "login" | "register" }) {
         {mode === "register" && <p id="password-rule" className="soft small">{t("register.rule")}</p>}
         <p className="error" role="alert">{error}</p>
         <button className="go" disabled={busy}>{t(busy ? `${mode}.busy` : `${mode}.title`)}</button>
+        {busy && <WakingUp />}
       </form>
       <p className="soft">
         {t(`${mode}.other`)}{" "}

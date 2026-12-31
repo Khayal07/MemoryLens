@@ -88,7 +88,7 @@ export default function Search({ answer }: { answer?: SearchResponse }) {
         onSearch={run}
         error={search.error && errorText(search.error)}
       />
-      {search.isPending && <Waiting text={t("search.wait")} wide={category === "games"} />}
+      {search.isPending && <Waiting searching wide={category === "games"} />}
       {!search.isPending && answer && (
         <>
           {answer.suggestion && (

@@ -19,7 +19,7 @@ export default function Shared() {
   useTitle(shared.data?.results[0]?.title);
 
   const own = <Link className="link" to="/">{t("shared.own")}</Link>;
-  if (shared.isPending) return <Waiting text={t("loading")} />;
+  if (shared.isPending) return <Waiting />;
   if (shared.error instanceof ApiError && [404, 422].includes(shared.error.status)) {
     return (
       <Notice title={t("shared.missing")}>

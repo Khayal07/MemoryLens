@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** The page title: "History - Misremember", or just the name. */
 export function useTitle(page?: string): void {
@@ -14,6 +14,16 @@ export function useAnnounced(announce?: boolean) {
     if (announce) heading.current?.focus({ preventScroll: true });
   }, [announce]);
   return heading;
+}
+
+/** Turns true when a wait has become long. */
+export function useSlow(ms: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(timer);
+  }, [ms]);
+  return slow;
 }
 
 /** `mutate`, but a second click before the first is answered does nothing. `isPending` is

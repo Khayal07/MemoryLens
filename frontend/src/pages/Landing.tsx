@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Result from "../components/Result";
 import SearchForm from "../components/SearchForm";
 import { useI18n } from "../i18n/LanguageContext";
+import { wakeUp } from "../lib/api";
 import { useTitle } from "../lib/hooks";
 import type { Category, PendingSearch, SearchResponse } from "../lib/types";
 
@@ -27,6 +28,7 @@ export default function Landing() {
   });
   const example = examples.data?.[shown];
   useTitle();
+  useEffect(wakeUp, []);
 
   async function signUp(search: PendingSearch) {
     await navigate(".", { replace: true, state: { draft: search } }); // for the back button

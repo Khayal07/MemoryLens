@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { en, type Key } from "../i18n/en";
 import { useI18n } from "../i18n/LanguageContext";
 import { ApiError } from "../lib/api";
-import { useAnnounced, useTitle } from "../lib/hooks";
+import { useAnnounced, useSlow, useTitle } from "../lib/hooks";
 
 /** What the user reads when a request fails. `own` has better words for the codes a
  *  screen knows about: "conflict" means something else for an email than for a name. */
@@ -25,7 +25,15 @@ interface NoticeProps {
 
 export function Loading() {
   const { t } = useI18n();
-  return <p className="soft loading" role="status">{t("loading")}</p>;
+  const slow = useSlow(3000);
+  return <p className="soft loading" role="status">{t(slow ? "loading.longer" : "loading")}</p>;
+}
+
+/** Below a button that is waiting for the server. Says nothing if the reply comes soon. */
+export function WakingUp() {
+  const { t } = useI18n();
+  const slow = useSlow(3000);
+  return <p className="soft small" role="status">{slow && t("loading.longer")}</p>;
 }
 
 /** A whole screen or section with nothing to show, and what to do about it. */

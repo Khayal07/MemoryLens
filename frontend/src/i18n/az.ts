@@ -3,6 +3,7 @@ import type { Key } from "./en";
 export const az: Record<Key, string> = {
   tagline: "Səhv xatırlasan da, taparıq.",
   loading: "Yüklənir",
+  "loading.longer": "Server oyanır. Bu, bir neçə saniyə çəkir.",
   retry: "Yenidən yoxla",
   cancel: "Ləğv et",
 
@@ -60,6 +61,8 @@ export const az: Record<Key, string> = {
   "search.busy": "Axtarılır",
   "search.short": "Bir neçə söz də yaz.",
   "search.wait": "Axtarılır. 15 saniyəyə qədər çəkə bilər.",
+  "search.waitLonger":
+    "Hələ axtarılır. Sayt bir müddət işlədilməyəndə server yuxuya gedir, ona görə ilk axtarış daha uzun çəkir.",
   "search.examples": "Məsələn",
   "search.nothing": "Heç nə tapılmadı",
   "search.nothingHint": "Bir detal əlavə et: səhnə, ad, nə vaxt rast gəldiyin.",
@@ -180,7 +183,7 @@ export const az: Record<Key, string> = {
   "error.crashed": "Saytın yeni versiyası çıxmış ola bilər. Səhifəni yenilə.",
   "error.reload": "Yenilə",
   "error.offline": "Serverə qoşulmaq olmur. İnterneti yoxla və yenidən cəhd et.",
-  "error.unavailable": "Server məşğuldur. Bir az sonra yenidən cəhd et.",
+  "error.unavailable": "Server məşğuldur və ya hələ oyanır. Bir az sonra yenidən cəhd et.",
   "error.rate_limited": "Sorğu həddən çoxdur. Bir dəqiqə gözlə və yenidən cəhd et.",
   "error.daily_limit": "Bugünkü axtarış limiti bitib. Sabah yenidən cəhd et.",
   "error.validation_error": "Bu mətni işlətmək olmur. Dəyişib yenidən cəhd et.",

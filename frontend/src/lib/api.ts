@@ -84,6 +84,15 @@ async function renewTokens(): Promise<void> {
   setTokens(tokens);
 }
 
+/** The server sleeps while nobody uses the site. Called when a visitor arrives, so that it is
+ *  awake by the time they sign in. */
+export function wakeUp(): void {
+  void fetch(`${BASE}/health`).catch(() => null);
+}
+
+/** Replies without a JSON error come from the hosting, not from our API. */
+const codeOf = (status: number) => ([502, 503, 504].includes(status) ? "unavailable" : "error");
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const user = userIn(getTokens());
 
@@ -117,7 +126,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await resp.json().catch(() => null);
   if (!resp.ok) {
     const err = data?.error ?? {};
-    throw new ApiError(resp.status, err.code ?? "error", err.message ?? "Something went wrong.");
+    throw new ApiError(resp.status, err.code ?? codeOf(resp.status), err.message ?? "Something went wrong.");
   }
   return data as T;
 }

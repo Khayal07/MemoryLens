@@ -2,6 +2,7 @@
 export const en = {
   tagline: "Misremember it. We'll still find it.",
   loading: "Loading",
+  "loading.longer": "The server is waking up. This takes a few seconds.",
   retry: "Try again",
   cancel: "Cancel",
 
@@ -59,6 +60,8 @@ export const en = {
   "search.busy": "Searching",
   "search.short": "Write a few more words.",
   "search.wait": "Searching. This can take up to 15 seconds.",
+  "search.waitLonger":
+    "Still searching. The first search after a quiet time takes longer, because the server has to wake up.",
   "search.examples": "For example",
   "search.nothing": "Nothing found",
   "search.nothingHint": "Add a detail: a scene, a name, the year you came across it.",
@@ -179,7 +182,7 @@ export const en = {
   "error.crashed": "There may be a new version of the site. Reload the page.",
   "error.reload": "Reload",
   "error.offline": "Can't reach the server. Check your connection and try again.",
-  "error.unavailable": "The server is busy. Try again in a moment.",
+  "error.unavailable": "The server is busy or still waking up. Try again in a moment.",
   "error.rate_limited": "Too many requests. Wait a minute and try again.",
   "error.daily_limit": "The search limit for today is reached. Try again tomorrow.",
   "error.validation_error": "This text can't be used. Change it and try again.",
